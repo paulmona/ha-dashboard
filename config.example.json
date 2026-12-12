@@ -1,0 +1,50 @@
+{
+  "title": "Home",
+  "weather": {
+    "temperature": "sensor.weatherflow_temperature",
+    "feelsLike": "sensor.weatherflow_apparent_temperature",
+    "humidity": "sensor.weatherflow_humidity",
+    "dewPoint": "sensor.collingwood_dew_point",
+    "pressure": "sensor.collingwood_barometric_pressure",
+    "pressureTrend": "sensor.collingwood_tendency",
+    "windSpeed": "sensor.weatherflow_wind_speed",
+    "windGust": "sensor.weatherflow_wind_gust",
+    "windDirection": "sensor.weatherflow_wind_cardinal",
+    "precipRate": "sensor.weatherflow_precipitation_rate",
+    "precipToday": "sensor.weatherflow_precipitation_today",
+    "uv": "sensor.weatherflow_uv_description",
+    "lightningStrikes": "sensor.weatherflow_lightnings_strikes",
+    "lastLightning": "sensor.weatherflow_time_of_last_lightning_strike",
+    "forecast": "weather.collingwood_forecast",
+    "summary": "sensor.collingwood_summary",
+    "high": "sensor.collingwood_high_temperature",
+    "low": "sensor.collingwood_low_temperature",
+    "radar": "camera.collingwood_radar",
+    "alerts": ["sensor.collingwood_warnings", "sensor.collingwood_watches"],
+    "aqhi": "sensor.collingwood_aqhi",
+    "sun": "sun.sun"
+  },
+  "thresholds": {
+    "heatFeelsLike": 28,
+    "coldFeelsLike": -10,
+    "windGust": 40,
+    "aqhiAlert": 4,
+    "lightningMinutes": 30
+  },
+  "tileGroups": [
+    [
+      { "kind": "cover", "entity": "cover.garage_door", "name": "Garage door", "icon": "garage" },
+      { "kind": "light", "entity": "light.garage", "name": "Garage lights", "icon": "bulb" },
+      { "kind": "reading", "entity": "sensor.garage_temperature", "secondary": "sensor.garage_humidity", "name": "Garage" }
+    ],
+    [
+      { "kind": "lock", "entity": "lock.front_door", "name": "Front door", "icon": "lock" },
+      { "kind": "toggle", "entity": "input_boolean.guest_mode", "name": "Guest mode", "icon": "bed", "showsGuestCard": true }
+    ]
+  ],
+  "guest": {
+    "title": "Welcome",
+    "ssid": "Guest Wi-Fi",
+    "qrImage": "/local/wifi-qr/wifi-qr.png"
+  }
+}
