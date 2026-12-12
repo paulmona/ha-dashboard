@@ -5,10 +5,34 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0b1622">
   <title>Hallway</title>
+  <style>
+    #boot { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+      background: #0b1622; color: #fff; font: 600 24px system-ui, sans-serif; padding: 40px; text-align: center; z-index: 10; }
+    #boot pre { font: 15px monospace; white-space: pre-wrap; color: #ffb4a0; max-width: 90vw; }
+  </style>
+  <script>
+    // Shows load failures on screen: a wall tablet has no console to look at.
+    (function () {
+      function show(msg) {
+        var b = document.getElementById('boot');
+        if (!b) return;
+        b.style.display = 'flex';
+        var p = b.querySelector('pre') || b.appendChild(document.createElement('pre'));
+        p.textContent += msg + '\n';
+      }
+      window.__bootError = show;
+      window.addEventListener('error', function (e) {
+        show('Error: ' + (e.message || (e.target && (e.target.src || e.target.href)) || 'unknown') + (e.filename ? ' @ ' + e.filename + ':' + e.lineno : ''));
+      }, true);
+      window.addEventListener('unhandledrejection', function (e) { show('Promise: ' + (e.reason && (e.reason.message || e.reason))); });
+      setTimeout(function () { if (!window.__appStarted) show('App did not start after 15 s. Browser: ' + navigator.userAgent); }, 15000);
+    })();
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 </head>
 <body>
+  <div id="boot">Loading…</div>
   <div id="app"></div>
   <script type="module" src="/src/main.ts"></script>
 </body>

@@ -2,4 +2,10 @@ import { mount } from 'svelte';
 import './app.css';
 import App from './App.svelte';
 
-export default mount(App, { target: document.getElementById('app')! });
+declare global { interface Window { __appStarted?: boolean } }
+
+window.__appStarted = true;
+const app = mount(App, { target: document.getElementById('app')! });
+document.getElementById('boot')?.remove();
+
+export default app;
