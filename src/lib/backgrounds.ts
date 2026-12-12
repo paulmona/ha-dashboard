@@ -1,9 +1,13 @@
 import type { SceneKey } from './scene';
 
-// Photo per scene, served from public/backgrounds. Credits: public/backgrounds/CREDITS.md.
-// A missing file falls back to the gradient, so the dashboard works with no photos at all.
-export const backgroundUrl = (key: SceneKey) => `./backgrounds/${key}.jpg`;
-
+// Resolved relative to the built script, so photos load from wherever the app's
+// assets are served: the HA www folder, or a CDN copy of the deploy branch.
+// Credits: public/backgrounds/CREDITS.md. A missing photo falls back to the gradient.
+export function backgroundUrl(key: SceneKey): string {
+  if (import.meta.env.DEV) return `/backgrounds/${key}.jpg`;
+  const rel = '../backgrounds/' + key + '.jpg'; // not a literal, so Vite leaves it to runtime
+  return new URL(rel, import.meta.url).href;
+}
 export const fallbackGradient: Record<SceneKey, string> = {
   'sun-day': 'linear-gradient(180deg,#1d5c95 0%,#3a7fb8 45%,#7fb0d6 100%)',
   'cloudy-day': 'linear-gradient(180deg,#45566a 0%,#66788c 50%,#8a9aab 100%)',

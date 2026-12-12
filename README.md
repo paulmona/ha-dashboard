@@ -49,6 +49,8 @@ Create a dedicated, non-admin HA user for the tablet (for example `hallway`) and
 
    and run `npm run deploy`. Open `http://<your HA>/local/hallway/index.html` on the tablet.
 
+   **No SSH?** `npm run publish:cdn` pushes the build to this repo's `deploy` branch and writes `ha/index.html`, which loads the app from jsDelivr pinned to that commit. Copy `ha/index.html` and `ha/config.json` into `/config/www/hallway/` with any file editor. Set `CDN_REPO=<you>/<fork>` to publish from your own fork.
+
 4. **Kiosk.** [Fully Kiosk Browser](https://www.fully-kiosk.com/) works well: point its start URL at the page above, and use its Home Assistant integration to turn the screen on from a presence or motion sensor.
 
 ## Previewing scenes

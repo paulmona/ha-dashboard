@@ -11,7 +11,8 @@
     "preview": "vite preview",
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "test": "vitest run",
-    "deploy": "node scripts/deploy.mjs"
+    "deploy": "node scripts/deploy.mjs",
+    "publish:cdn": "node scripts/publish-cdn.mjs"
   },
   "dependencies": {
     "home-assistant-js-websocket": "^9.6.0"
