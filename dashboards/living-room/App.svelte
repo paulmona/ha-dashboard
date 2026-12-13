@@ -90,6 +90,7 @@
 </script>
 
 <div class="backdrop" style:background-image={art ? `url("${art}")` : undefined}></div>
+<div class="shade"></div>
 
 <main style:transform={`translate(-50%, -50%) scale(${scale})`}>
   {#if error}
@@ -119,8 +120,10 @@
 </main>
 
 <style>
-  .backdrop { position: fixed; inset: -60px; background: radial-gradient(circle at 30% 20%, #23314a, #0b1622 70%) center / cover;
-    filter: blur(50px) brightness(0.5) saturate(1.3); transition: background-image 0.6s; }
+  /* The current cover, blurred to colour the room; the shade on top keeps white text readable on light covers. */
+  .backdrop { position: fixed; inset: -80px; background: radial-gradient(circle at 30% 20%, #23314a, #0b1622 70%) center / cover;
+    filter: blur(36px) saturate(1.5) brightness(0.85); transform: scale(1.1); transition: background-image 0.6s; }
+  .shade { position: fixed; inset: 0; background: linear-gradient(180deg, rgba(8, 12, 20, 0.25), rgba(8, 12, 20, 0.55)); }
   main { position: absolute; left: 50%; top: 50%; width: 1280px; height: 800px; padding: 28px; display: flex; gap: 28px; transform-origin: center; }
   .stage { position: relative; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 24px; padding: 20px 8px 0 16px; }
   .toast { position: absolute; left: 50%; bottom: 140px; transform: translateX(-50%); padding: 14px 22px; border-radius: 16px; z-index: 7;
