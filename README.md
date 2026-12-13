@@ -1,6 +1,15 @@
 # ha-dashboard
 
-A wall tablet dashboard for Home Assistant that looks like a purpose-built product, not a grid of cards.
+Tablet dashboards for Home Assistant that look like purpose-built products, not grids of cards. Each lives in its own folder under `dashboards/` and shares the look, the HA connection and the sign-in from `shared/`.
+
+| Dashboard | What it is |
+|---|---|
+| `dashboards/hallway` | A wall tablet: full-screen weather scenes, the time, and a few controls. Described below. |
+| `dashboards/living-room` | A music controller for Sonos and Spotify: album art, playlists, volume, speaker grouping and one-tap moods. See [its section](#living-room-music). |
+
+## Hallway
+
+![Hallway dashboard showing a snowy scene, the time, temperature, radar, weather stats and a row of controls](docs/screenshots/hallway.jpg)
 
 - **Full-screen weather scenes.** A photo for each condition (sun, cloud, rain, storm, snow, wind, cold, heat, dusk, night) with live animation on top: rain density follows the measured rain rate and leans with the wind, snow drifts, lightning flashes when strikes are detected, frost creeps in from the edges as it gets colder, and a heat shimmer appears on hot days.
 - **Readable from across the hall.** The temperature is about 200 px tall and nothing on screen is smaller than 16 px.
@@ -23,10 +32,10 @@ Create a dedicated, non-admin HA user for the tablet (for example `hallway`) and
 
    ```sh
    npm install
-   cp public/config.example.json public/config.json
+   cp dashboards/hallway/public/config.example.json dashboards/hallway/public/config.json
    ```
 
-   Edit `public/config.json` with your entity IDs. `config.json` is git-ignored so your house stays out of the repo.
+   Edit `dashboards/hallway/public/config.json` with your entity IDs. `config.json` is git-ignored so your house stays out of the repo.
 
    | Key | What it is |
    |---|---|
@@ -38,35 +47,62 @@ Create a dedicated, non-admin HA user for the tablet (for example `hallway`) and
    | `tileGroups` | The control row. Each inner list is a group, separated by a divider. Kinds: `cover`, `lock`, `light`, `toggle`, `reading`. |
    | `guest` | Text and QR image for the guest card. Set `showsGuestCard: true` on the tile that turns guest mode on. |
 
-2. **Try it locally**: `npm run dev`, then open the printed URL. Set `hassUrl` in `config.json` to your HA address when running outside HA.
+2. **Try it locally**: `DASH=hallway npm run dev`, then open the printed URL. Set `hassUrl` in `config.json` to your HA address when running outside HA.
 
 3. **Deploy to Home Assistant.** Install the *Terminal & SSH* add-on with your public key, then create `.env`:
 
    ```sh
    HA_SSH=root@homeassistant.local
-   HA_PATH=/config/www/hallway
    ```
 
-   and run `npm run deploy`. Open `http://<your HA>/local/hallway/index.html` on the tablet.
+   and run `npm run deploy -- hallway`. It lands in `/config/www/hallway`. Open `http://<your HA>/local/hallway/index.html` on the tablet.
 
-   **No SSH?** `npm run publish:cdn` pushes the build to this repo's `deploy` branch and writes `ha/index.html`, which loads the app from jsDelivr pinned to that commit. Copy `ha/index.html` and `ha/config.json` into `/config/www/hallway/` with any file editor. Set `CDN_REPO=<you>/<fork>` to publish from your own fork.
+   **No SSH?** `npm run publish:cdn` pushes the build to this repo's `deploy` branch and writes `ha/<dashboard>/`: an `index.html` that loads the app from jsDelivr, and a `build.json` naming the bundle for that commit. Copy the files in `ha/hallway/` into `/config/www/hallway/` with any file editor. Later builds only change `build.json`, which is read uncached, so tablets pick up a new build on reload even though HA caches `/local/` files for a month. Set `CDN_REPO=<you>/<fork>` to publish from your own fork.
 
 4. **Kiosk.** [Fully Kiosk Browser](https://www.fully-kiosk.com/) works well: point its start URL at the page above, and use its Home Assistant integration to turn the screen on from a presence or motion sensor.
+
+   **Without Fully Kiosk** (the living room dashboard is set up this way): open the page in Chrome and use *Add to home screen*, *Install*, so it runs full screen as an app. To wake the screen from a presence sensor, install the HA Companion app, give it the *Modify system settings* permission, and have an automation send it notification commands: `command_screen_on` to wake it, and `command_screen_off_timeout` (milliseconds) to keep it on while the room is occupied and let it sleep when it empties.
 
 ## Previewing scenes
 
 Add `?scene=` to the URL to see a scene regardless of the weather: `sun-day`, `cloudy-day`, `dusk`, `clear-night`, `cloudy-night`, `rain`, `storm`, `snow`, `wind`, `cold`, `heat`.
 
+Add `?demo` to see the whole layout with made-up weather and no Home Assistant (combine with `&scene=` to try other scenes). The screenshot above is `?demo`.
+
 ## Your own photos
 
-Drop a JPEG named after the scene into `public/backgrounds/` (for example `rain.jpg`, 1920 px wide, landscape). Anything missing falls back to a gradient. The bundled photos are from Unsplash under the [Unsplash License](https://unsplash.com/license); see `public/backgrounds/CREDITS.md`.
+Drop a JPEG named after the scene into `dashboards/hallway/public/backgrounds/` (for example `rain.jpg`, 1920 px wide, landscape). Anything missing falls back to a gradient. The bundled photos are from Unsplash under the [Unsplash License](https://unsplash.com/license); see `dashboards/hallway/public/backgrounds/CREDITS.md`.
+
+## Living room music
+
+![Living room music dashboard: sidebar with search, mood buttons and playlists; album art, track title, transport and shuffle buttons, and a volume slider](docs/screenshots/living-room.jpg)
+
+A screen a guest understands at a glance: what's playing, big play and skip buttons, a volume slider, two mood buttons, Spotify search, and your playlists down the side. The sidebar collapses to a strip of covers, like Spotify's tablet app. The background is the blurred cover of what's playing. Playlists and moods start shuffled; the shuffle button turns it off.
+
+**Needs** HA's Sonos and Spotify integrations, with Spotify linked in the Sonos app. Playlists come from the Spotify library in the Sonos media browser; the Sonos plays them straight from Spotify, so no audio passes through HA.
+
+```sh
+cp dashboards/living-room/public/config.example.json dashboards/living-room/public/config.json
+```
+
+| Key | What it is |
+|---|---|
+| `rooms` | Sonos `media_player` entities. The first is the room the tablet is in and always plays; the others can be added from the speaker button. |
+| `presets` | The mood buttons. Each plays a Spotify URI (`spotify:playlist:<id>`, from Share, Copy link in Spotify) at a set `volume`. `allRooms: true` groups every room first. Icons: `dinner`, `party`. |
+| `playlists` | Playlist URIs to show, in order. Empty shows all your Spotify playlists. |
+| `search` | A [SpotifyPlus](https://github.com/thlucas1/homeassistantcomponent_spotifyplus) `media_player`. Turns on Spotify search (artists, songs, albums, playlists); leave it out to hide search. |
+| `maxVolume` | Top of the slider, 0 to 1. Keeps a guest from maxing out the speakers. |
+
+`DASH=living-room npm run dev` to try it; add `?demo` (or `?demo=collapsed`, `rooms`, `search`, `idle`) to see the layout with made-up music and no HA. The screenshot above is `?demo`. Deploy with `npm run deploy -- living-room`, then open `/local/living-room/index.html`.
+
+It ships a web app manifest, so Chrome on Android can install it as a full-screen app (*Add to home screen*, *Install*). If Android brings the status bar back, for example after a remote screen wake, the next tap returns it to full screen.
 
 ## Development
 
 ```sh
-npm test        # scene and alert logic
+npm test        # scene, alert and music logic
 npm run check   # type check
-npm run build
+npm run build   # every dashboard, or: npm run build -- living-room
 ```
 
 ## License

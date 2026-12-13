@@ -1,5 +1,5 @@
 import { mount } from 'svelte';
-import './app.css';
+import '$shared/theme.css';
 import App from './App.svelte';
 
 declare global { interface Window { __appStarted?: boolean } }

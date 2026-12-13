@@ -1,13 +1,13 @@
 {
   "name": "ha-dashboard",
   "version": "0.1.0",
-  "description": "A purpose-built wall tablet dashboard for Home Assistant: full-screen weather scenes, big readable type, and a few controls that matter.",
+  "description": "Purpose-built Home Assistant tablet dashboards: a hallway weather wall and a living-room music controller.",
   "license": "MIT",
   "type": "module",
   "private": true,
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "node scripts/build.mjs",
     "preview": "vite preview",
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "test": "vitest run",

@@ -1,13 +1,13 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { entity, ha } from '../lib/ha.svelte';
+  import { entity, ha } from '$shared/ha.svelte';
 
   let { id, height }: { id: string; height: number } = $props();
   let tick = $state(0);
   onMount(() => { const t = setInterval(() => tick++, 120_000); return () => clearInterval(t); });
 
   const pic = $derived(entity(id)?.attributes.entity_picture as string | undefined);
-  const src = $derived(pic ? `${ha.hassUrl}${pic}&t=${tick}` : '');
+  const src = $derived(!pic ? '' : pic.startsWith('data:') ? pic : `${ha.hassUrl}${pic}&t=${tick}`);
 </script>
 
 <figure class="radar glass" style:height={`${height}px`}>

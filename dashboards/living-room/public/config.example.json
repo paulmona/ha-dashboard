@@ -1,0 +1,18 @@
+{
+  "title": "Music",
+  "search": "media_player.spotifyplus_paul_m",
+  "maxVolume": 0.7,
+  "rooms": [
+    { "name": "Living Room", "entity": "media_player.living_room_sonos" },
+    { "name": "Master Bedroom", "entity": "media_player.master_bedroom_sonos" },
+    { "name": "Master Bathroom", "entity": "media_player.master_bathroom_sonos" },
+    { "name": "Gym", "entity": "media_player.gym_sonos" }
+  ],
+  "presets": [
+    { "name": "Dinner", "caption": "Quiet and mellow", "icon": "dinner",
+      "media": "spotify:playlist:YOUR_DINNER_PLAYLIST_ID", "volume": 0.15, "shuffle": true },
+    { "name": "Party", "caption": "Every room, louder", "icon": "party",
+      "media": "spotify:playlist:YOUR_PARTY_PLAYLIST_ID", "volume": 0.35, "allRooms": true, "shuffle": true }
+  ],
+  "playlists": []
+}

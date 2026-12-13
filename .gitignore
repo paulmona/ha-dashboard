@@ -2,6 +2,6 @@ node_modules/
 dist/
 .env
 # Your house: entity IDs and display names. Copy config.example.json to start.
-public/config.json
+dashboards/*/public/config.json
 ha/
 .deploy-worktree/
