@@ -12,7 +12,7 @@
   import { members, play, search, setRooms, setShuffle, setVolume, spotifyPlaylists, startPreset, transport } from './lib/music';
   import type { MediaItem, MusicConfig, Preset, Room } from './lib/types';
 
-  const COLLAPSE_KEY = 'living-room-sidebar-collapsed';
+  const COLLAPSE_KEY = 'music-sidebar-collapsed';
 
   let cfg = $state<MusicConfig>();
   let error = $state('');

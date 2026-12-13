@@ -1,5 +1,5 @@
 // Builds one dashboard and copies it to Home Assistant's www folder over SSH.
-//   npm run deploy -- living-room
+//   npm run deploy -- music
 // Needs the HA "Terminal & SSH" add-on with your key, and HA_SSH in .env
 // (for example root@homeassistant.local). Lands in /config/www/<dashboard>.
 import { execSync } from 'node:child_process';

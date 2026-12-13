@@ -5,7 +5,7 @@ Tablet dashboards for Home Assistant that look like purpose-built products, not 
 | Dashboard | What it is |
 |---|---|
 | `dashboards/hallway` | A wall tablet: full-screen weather scenes, the time, and a few controls. Described below. |
-| `dashboards/living-room` | A music controller for Sonos and Spotify: album art, playlists, volume, speaker grouping and one-tap moods. See [its section](#living-room-music). |
+| `dashboards/music` | A music controller, today for Sonos and Spotify: album art, playlists, search, volume, speaker grouping and one-tap moods. See [its section](#music). |
 
 ## Hallway
 
@@ -61,7 +61,7 @@ Create a dedicated, non-admin HA user for the tablet (for example `hallway`) and
 
 4. **Kiosk.** [Fully Kiosk Browser](https://www.fully-kiosk.com/) works well: point its start URL at the page above, and use its Home Assistant integration to turn the screen on from a presence or motion sensor.
 
-   **Without Fully Kiosk** (the living room dashboard is set up this way): open the page in Chrome and use *Add to home screen*, *Install*, so it runs full screen as an app. To wake the screen from a presence sensor, install the HA Companion app, give it the *Modify system settings* permission, and have an automation send it notification commands: `command_screen_on` to wake it, and `command_screen_off_timeout` (milliseconds) to keep it on while the room is occupied and let it sleep when it empties.
+   **Without Fully Kiosk** (the music dashboard is set up this way): open the page in Chrome and use *Add to home screen*, *Install*, so it runs full screen as an app. To wake the screen from a presence sensor, install the HA Companion app, give it the *Modify system settings* permission, and have an automation send it notification commands: `command_screen_on` to wake it, and `command_screen_off_timeout` (milliseconds) to keep it on while the room is occupied and let it sleep when it empties.
 
 ## Previewing scenes
 
@@ -73,16 +73,20 @@ Add `?demo` to see the whole layout with made-up weather and no Home Assistant (
 
 Drop a JPEG named after the scene into `dashboards/hallway/public/backgrounds/` (for example `rain.jpg`, 1920 px wide, landscape). Anything missing falls back to a gradient. The bundled photos are from Unsplash under the [Unsplash License](https://unsplash.com/license); see `dashboards/hallway/public/backgrounds/CREDITS.md`.
 
-## Living room music
+## Music
 
-![Living room music dashboard: sidebar with search, mood buttons and playlists; album art, track title, transport and shuffle buttons, and a volume slider](docs/screenshots/living-room.jpg)
+![Music dashboard: sidebar with search, mood buttons and playlists; album art, track title, transport and shuffle buttons, and a volume slider](docs/screenshots/music.jpg)
 
 A screen a guest understands at a glance: what's playing, big play and skip buttons, a volume slider, two mood buttons, Spotify search, and your playlists down the side. The sidebar collapses to a strip of covers, like Spotify's tablet app. The background is the blurred cover of what's playing. Playlists and moods start shuffled; the shuffle button turns it off.
 
-**Needs** HA's Sonos and Spotify integrations, with Spotify linked in the Sonos app. Playlists come from the Spotify library in the Sonos media browser; the Sonos plays them straight from Spotify, so no audio passes through HA.
+It talks only to Home Assistant, so other players and services can be added later. Today it works with:
+
+- **Sonos** (HA's built-in integration): the speakers, grouping and volume. Link Spotify in the Sonos app.
+- **Spotify** (HA's built-in integration): your playlists, read from the Spotify library in the Sonos media browser. The Sonos plays straight from Spotify, so no audio passes through HA.
+- **[SpotifyPlus](https://github.com/thlucas1/homeassistantcomponent_spotifyplus)** (HACS, optional): Spotify search. HA's own Spotify integration can't search, so without SpotifyPlus the search button is hidden.
 
 ```sh
-cp dashboards/living-room/public/config.example.json dashboards/living-room/public/config.json
+cp dashboards/music/public/config.example.json dashboards/music/public/config.json
 ```
 
 | Key | What it is |
@@ -93,7 +97,7 @@ cp dashboards/living-room/public/config.example.json dashboards/living-room/publ
 | `search` | A [SpotifyPlus](https://github.com/thlucas1/homeassistantcomponent_spotifyplus) `media_player`. Turns on Spotify search (artists, songs, albums, playlists); leave it out to hide search. |
 | `maxVolume` | Top of the slider, 0 to 1. Keeps a guest from maxing out the speakers. |
 
-`DASH=living-room npm run dev` to try it; add `?demo` (or `?demo=collapsed`, `rooms`, `search`, `idle`) to see the layout with made-up music and no HA. The screenshot above is `?demo`. Deploy with `npm run deploy -- living-room`, then open `/local/living-room/index.html`.
+`DASH=music npm run dev` to try it; add `?demo` (or `?demo=collapsed`, `rooms`, `search`, `idle`) to see the layout with made-up music and no HA. The screenshot above is `?demo`. Deploy with `npm run deploy -- music`, then open `/local/music/index.html`.
 
 It ships a web app manifest, so Chrome on Android can install it as a full-screen app (*Add to home screen*, *Install*). If Android brings the status bar back, for example after a remote screen wake, the next tap returns it to full screen.
 
@@ -102,7 +106,7 @@ It ships a web app manifest, so Chrome on Android can install it as a full-scree
 ```sh
 npm test        # scene, alert and music logic
 npm run check   # type check
-npm run build   # every dashboard, or: npm run build -- living-room
+npm run build   # every dashboard, or: npm run build -- music
 ```
 
 ## License
