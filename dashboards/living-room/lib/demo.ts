@@ -26,7 +26,7 @@ export const demoEntities = (idle = false): HassEntities => ({
     entity_id: 'media_player.lr', state: idle ? 'idle' : 'playing', context: { id: '', parent_id: null, user_id: null },
     last_changed: '', last_updated: '',
     attributes: { media_title: 'Everybody Wants to Rule the World', media_artist: 'Tears for Fears', media_album_name: 'Songs from the Big Chair',
-      entity_picture: art('#ff7e5f', '#2b5876'), volume_level: 0.22, group_members: ['media_player.lr', 'media_player.bath'],
+      entity_picture: art('#ff7e5f', '#2b5876'), volume_level: 0.22, shuffle: true, group_members: ['media_player.lr', 'media_player.bath'],
       media_position: 95, media_duration: 251, media_position_updated_at: new Date().toISOString() },
   },
 });

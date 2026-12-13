@@ -24,10 +24,15 @@ export async function search(spotifyPlus: string, criteria: string): Promise<Sea
 
 const kind = (uri: string) => uri.split(':').slice(-2)[0] || 'playlist';
 
-export function play(player: string, uri: string): Promise<unknown> {
-  return call('media_player', 'play_media',
+export const setShuffle = (player: string, shuffle: boolean) =>
+  call('media_player', 'shuffle_set', { shuffle }, { entity_id: player });
+
+/** Playlists, albums and artists start shuffled; a single song just plays. */
+export async function play(player: string, uri: string, shuffle = kind(uri) !== 'track'): Promise<void> {
+  await call('media_player', 'play_media',
     { media_content_id: uri, media_content_type: kind(uri) === 'track' ? 'music' : kind(uri), enqueue: 'replace' },
     { entity_id: player });
+  if (kind(uri) !== 'track') await setShuffle(player, shuffle);
 }
 
 export const members = (leader: string): string[] =>
@@ -47,8 +52,7 @@ export async function startPreset(p: Preset, rooms: Room[], maxVolume: number): 
   const leader = rooms[0].entity;
   if (p.allRooms) await setRooms(leader, rooms.map((r) => r.entity));
   await setVolume(p.allRooms ? rooms.map((r) => r.entity) : members(leader), Math.min(p.volume, maxVolume));
-  await play(leader, p.media);
-  if (p.shuffle !== undefined) await call('media_player', 'shuffle_set', { shuffle: p.shuffle }, { entity_id: leader });
+  await play(leader, p.media, p.shuffle ?? true);
 }
 
 export const transport = (player: string, action: 'media_play_pause' | 'media_next_track' | 'media_previous_track') =>

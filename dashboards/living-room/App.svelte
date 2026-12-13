@@ -9,7 +9,7 @@
   import { loadConfig } from './lib/config';
   import { demoConfig, demoEntities, demoPlaylists } from './lib/demo';
   import { pickPlaylists, position } from './lib/media';
-  import { members, play, search, setRooms, setVolume, spotifyPlaylists, startPreset, transport } from './lib/music';
+  import { members, play, search, setRooms, setShuffle, setVolume, spotifyPlaylists, startPreset, transport } from './lib/music';
   import type { MediaItem, MusicConfig, Preset, Room } from './lib/types';
 
   const COLLAPSE_KEY = 'living-room-sidebar-collapsed';
@@ -105,6 +105,8 @@
     <div class="stage">
       <NowPlaying {art} {title} artist={attrs.media_artist as string | undefined} album={attrs.media_album_name as string | undefined}
         {playing} progress={title ? position(attrs, p?.state ?? '', now) : null} {roomsLabel}
+        shuffle={attrs.shuffle === true}
+        onShuffle={() => setShuffle(leader, attrs.shuffle !== true).catch(attempt("Couldn't change shuffle"))}
         onRooms={() => (picking = true)}
         onPlayPause={() => transport(leader, 'media_play_pause').catch(attempt("Couldn't reach the speaker"))}
         onNext={() => transport(leader, 'media_next_track').catch(attempt("Couldn't skip"))}

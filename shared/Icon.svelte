@@ -15,6 +15,7 @@
     search: 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM20 20l-4.8-4.8',
     pause: 'M7 4h3.5v16H7zM13.5 4H17v16h-3.5z',
     next: 'M5 5l10 7-10 7zM18.5 5v14',
+    shuffle: 'M16 4h4v4M4 20L20 4M20 16v4h-4M15 15l5 5M4 4l5 5',
     prev: 'M19 5L9 12l10 7zM5.5 5v14',
     'chevron-left': 'M15 5l-7 7 7 7',
     'chevron-right': 'M9 5l7 7-7 7',

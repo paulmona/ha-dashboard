@@ -2,9 +2,9 @@
   import Icon from '$shared/Icon.svelte';
   import Cover from './Cover.svelte';
 
-  let { art, title, artist, album, playing, progress, roomsLabel, onRooms, onPlayPause, onNext, onPrev }: {
+  let { art, title, artist, album, playing, progress, roomsLabel, shuffle, onShuffle, onRooms, onPlayPause, onNext, onPrev }: {
     art?: string; title?: string; artist?: string; album?: string; playing: boolean; progress: number | null;
-    roomsLabel: string; onRooms: () => void; onPlayPause: () => void; onNext: () => void; onPrev: () => void;
+    roomsLabel: string; shuffle: boolean; onShuffle: () => void; onRooms: () => void; onPlayPause: () => void; onNext: () => void; onPrev: () => void;
   } = $props();
 
   const idle = $derived(!title);
@@ -31,6 +31,9 @@
         <Icon name={playing ? 'pause' : 'play'} size={46} filled />
       </button>
       <button type="button" class="skip" aria-label="Next song" onclick={onNext} disabled={idle}><Icon name="next" size={38} filled /></button>
+      <button type="button" class="shuffle" class:on={shuffle} aria-label="Shuffle" aria-pressed={shuffle} onclick={onShuffle} disabled={idle}>
+        <Icon name="shuffle" size={30} />
+      </button>
     </div>
   </div>
 </section>
@@ -48,9 +51,12 @@
   .album { margin: 0; font-size: 20px; opacity: 0.7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .progress { height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.2); margin-top: 14px; overflow: hidden; }
   .progress span { display: block; height: 100%; background: #fff; transition: width 1s linear; }
-  .transport { display: flex; align-items: center; gap: 28px; margin-top: 20px; }
-  .transport button { border: 0; display: grid; place-items: center; cursor: pointer; }
+  .transport { display: flex; align-items: center; gap: 22px; margin-top: 20px; }
+  .transport button { flex-shrink: 0; border: 0; display: grid; place-items: center; cursor: pointer; }
   .transport button:disabled { opacity: 0.35; }
   .skip { width: 84px; height: 84px; border-radius: 50%; background: rgba(255, 255, 255, 0.12); }
+  .shuffle { width: 64px; height: 64px; border-radius: 50%; background: transparent; opacity: 0.6; position: relative; }
+  .shuffle.on { opacity: 1; color: #1ed760; }
+  .shuffle.on::after { content: ''; position: absolute; bottom: 6px; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
   .main { width: 112px; height: 112px; border-radius: 50%; background: #fff; color: #10161f; }
 </style>
