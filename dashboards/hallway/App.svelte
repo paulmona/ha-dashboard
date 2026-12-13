@@ -6,7 +6,8 @@
   import AlertBanner from './components/AlertBanner.svelte';
   import GuestCard from './components/GuestCard.svelte';
   import { loadConfig } from './lib/config';
-  import { connect, entity, ha, num } from '$shared/ha.svelte';
+  import { connect, entity, ha, num, preview } from '$shared/ha.svelte';
+  import { demoConfig, demoEntities } from './lib/demo';
   import { pickScene, type SceneKey } from './lib/scene';
   import { computeAlerts, lightningRecent } from './lib/alerts';
   import { conditionLabel, hPa, round, titleCase } from './lib/format';
@@ -25,6 +26,11 @@
     fit();
     addEventListener('resize', fit);
     const clock = setInterval(() => (now = new Date()), 15_000);
+    // ?demo (with ?scene= if you like) shows made-up weather without Home Assistant.
+    if (new URLSearchParams(location.search).has('demo')) {
+      cfg = demoConfig; preview(demoEntities());
+      return () => { clearInterval(clock); removeEventListener('resize', fit); };
+    }
     loadConfig()
       .then(async (c) => { cfg = c; await connect(c.hassUrl); })
       .catch((e) => (error = e instanceof Error ? e.message : String(e)));
