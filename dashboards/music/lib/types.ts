@@ -36,6 +36,8 @@ export interface MusicConfig {
   playlists: string[];
   /** A SpotifyPlus media_player. Turns on Spotify search; leave out to hide the search button. */
   search?: string;
+  /** A voice assistant on this tablet (an assist_satellite). While it listens, thinks or talks, an overlay says so. */
+  assist?: { entity: string; name?: string };
   /** Highest volume the slider reaches, 0 to 1. Keeps a guest from maxing out the speakers. */
   maxVolume: number;
 }

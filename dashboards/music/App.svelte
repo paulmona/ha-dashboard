@@ -6,6 +6,7 @@
   import VolumeBar from './components/VolumeBar.svelte';
   import RoomSheet from './components/RoomSheet.svelte';
   import SearchPanel from './components/SearchPanel.svelte';
+  import AssistOverlay from './components/AssistOverlay.svelte';
   import { loadConfig } from './lib/config';
   import { demoConfig, demoEntities, demoPlaylists } from './lib/demo';
   import { pickPlaylists, position } from './lib/media';
@@ -43,8 +44,8 @@
     addEventListener('pointerdown', refull, true);
     const demo = new URLSearchParams(location.search).get('demo');
     if (demo !== null) {
-      // ?demo, or ?demo=collapsed|rooms|search|idle to preview one state.
-      cfg = demoConfig; preview(demoEntities(demo === 'idle')); playlists = demoPlaylists; loadingPlaylists = false;
+      // ?demo, or ?demo=collapsed|rooms|search|idle|listening|processing|responding to preview one state.
+      cfg = demoConfig; preview(demoEntities(demo === 'idle', demo)); playlists = demoPlaylists; loadingPlaylists = false;
       collapsed = demo === 'collapsed'; picking = demo === 'rooms'; searching = demo === 'search';
       return () => { clearInterval(tick); removeEventListener('resize', fit); removeEventListener('pointerdown', refull, true); };
     }
@@ -66,6 +67,10 @@
   const attempt = (msg: string) => (e: unknown) => { console.error(e); say(msg); };
 
   const leader = $derived(cfg?.rooms[0].entity ?? '');
+  const assistState = $derived.by(() => {
+    const s = entity(cfg?.assist?.entity)?.state;
+    return s === 'listening' || s === 'processing' || s === 'responding' ? s : undefined;
+  });
   const p = $derived(entity(leader));
   const attrs = $derived((p?.attributes ?? {}) as Record<string, unknown>);
   const playing = $derived(p?.state === 'playing');
@@ -130,6 +135,8 @@
     {#if picking}
       <RoomSheet rooms={cfg.rooms} {active} busy={roomsBusy} onToggle={toggleRoom} onClose={() => (picking = false)} />
     {/if}
+
+    {#if assistState}<AssistOverlay state={assistState} name={cfg.assist?.name ?? 'Assistant'} />{/if}
 
     {#if toast}<div class="toast" role="status">{toast}</div>{/if}
     {#if !ha.connected}<div class="offline">Reconnecting to Home Assistant…</div>{/if}
