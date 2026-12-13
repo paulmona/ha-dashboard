@@ -1,6 +1,5 @@
 {
   "title": "Music",
-  "spotify": "media_player.spotify",
   "maxVolume": 0.7,
   "rooms": [
     { "name": "Living Room", "entity": "media_player.living_room_sonos" },
