@@ -72,6 +72,13 @@ export function call(domain: string, name: string, data?: object, target?: HassS
   return callService(conn, domain, name, data, target);
 }
 
+/** For services that return data, such as spotifyplus.search_tracks. */
+export async function callForResponse<T>(domain: string, name: string, data?: object, target?: HassServiceTarget): Promise<T> {
+  if (!conn) throw new Error('Not connected');
+  const r = (await callService(conn, domain, name, data, target, true)) as { response: T };
+  return r.response;
+}
+
 /** Fills the entity map without connecting, for ?demo previews of a dashboard's layout. */
 export function preview(e: HassEntities): void {
   entities = e;

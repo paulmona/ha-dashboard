@@ -5,10 +5,11 @@
   import NowPlaying from './components/NowPlaying.svelte';
   import VolumeBar from './components/VolumeBar.svelte';
   import RoomSheet from './components/RoomSheet.svelte';
+  import SearchPanel from './components/SearchPanel.svelte';
   import { loadConfig } from './lib/config';
   import { demoConfig, demoEntities, demoPlaylists } from './lib/demo';
   import { pickPlaylists, position } from './lib/media';
-  import { members, play, setRooms, setVolume, spotifyPlaylists, startPreset, transport } from './lib/music';
+  import { members, play, search, setRooms, setVolume, spotifyPlaylists, startPreset, transport } from './lib/music';
   import type { MediaItem, MusicConfig, Preset, Room } from './lib/types';
 
   const COLLAPSE_KEY = 'living-room-sidebar-collapsed';
@@ -19,6 +20,7 @@
   let now = $state(Date.now());
   let collapsed = $state(localStorage.getItem(COLLAPSE_KEY) === '1');
   let picking = $state(false);
+  let searching = $state(false);
   let roomsBusy = $state(false);
   let playlists = $state<MediaItem[]>([]);
   let loadingPlaylists = $state(true);
@@ -33,9 +35,9 @@
     const tick = setInterval(() => (now = Date.now()), 1000);
     const demo = new URLSearchParams(location.search).get('demo');
     if (demo !== null) {
-      // ?demo, or ?demo=collapsed|rooms|idle to preview one state.
+      // ?demo, or ?demo=collapsed|rooms|search|idle to preview one state.
       cfg = demoConfig; preview(demoEntities(demo === 'idle')); playlists = demoPlaylists; loadingPlaylists = false;
-      collapsed = demo === 'collapsed'; picking = demo === 'rooms';
+      collapsed = demo === 'collapsed'; picking = demo === 'rooms'; searching = demo === 'search';
       return () => { clearInterval(tick); removeEventListener('resize', fit); };
     }
     loadConfig()
@@ -71,6 +73,7 @@
   const volume = $derived(typeof attrs.volume_level === 'number' ? (attrs.volume_level as number) : null);
 
   function pick(item: MediaItem) {
+    searching = false;
     lastPicked = item.uri;
     play(leader, item.uri).catch(attempt(`Couldn't play ${item.name}`));
   }
@@ -97,7 +100,7 @@
     <div class="message glass"><h1>Setup needed</h1><p>{error}</p></div>
   {:else if cfg}
     <Sidebar {collapsed} presets={cfg.presets} {playlists} {loadingPlaylists} playingUri={playing ? lastPicked : undefined}
-      onToggle={toggleSidebar} onPreset={preset} onPlaylist={pick} />
+      onToggle={toggleSidebar} onSearch={cfg.search ? () => (searching = true) : undefined} onPreset={preset} onPlaylist={pick} />
 
     <div class="stage">
       <NowPlaying {art} {title} artist={attrs.media_artist as string | undefined} album={attrs.media_album_name as string | undefined}
@@ -106,6 +109,10 @@
         onPlayPause={() => transport(leader, 'media_play_pause').catch(attempt("Couldn't reach the speaker"))}
         onNext={() => transport(leader, 'media_next_track').catch(attempt("Couldn't skip"))}
         onPrev={() => transport(leader, 'media_previous_track').catch(attempt("Couldn't go back"))} />
+
+      {#if searching && cfg.search}
+        <SearchPanel run={(q) => search(cfg!.search!, q)} onPick={pick} onClose={() => (searching = false)} />
+      {/if}
 
       <VolumeBar value={volume} max={cfg.maxVolume} onChange={(v) => setVolume(active, v).catch(attempt("Couldn't change the volume"))} />
     </div>

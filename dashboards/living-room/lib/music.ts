@@ -1,6 +1,6 @@
 // Everything the dashboard asks Home Assistant to do with music: Spotify lists, Sonos plays.
-import { browse, call, entity } from '$shared/ha.svelte';
-import { findPlaylistsFolder, findSpotify, groupChanges, toPlaylists } from './media';
+import { browse, call, callForResponse, entity } from '$shared/ha.svelte';
+import { findPlaylistsFolder, findSpotify, groupChanges, toItems, toPlaylists, type SearchResults } from './media';
 import type { MediaItem, Preset, Room } from './types';
 
 // Browsed through the Sonos: its media browser includes the Spotify library, while
@@ -13,6 +13,13 @@ export async function spotifyPlaylists(sonos: string): Promise<MediaItem[]> {
   const folder = findPlaylistsFolder(library);
   if (!folder) throw new Error('No playlists folder in the Spotify library');
   return toPlaylists(await browse(sonos, folder.media_content_id, folder.media_content_type));
+}
+
+export async function search(spotifyPlus: string, criteria: string): Promise<SearchResults> {
+  const one = (kind: string) =>
+    callForResponse(`spotifyplus`, `search_${kind}`, { entity_id: spotifyPlus, criteria, limit: 6 }).then(toItems);
+  const [artists, tracks, albums, playlists] = await Promise.all(['artists', 'tracks', 'albums', 'playlists'].map(one));
+  return { artists, tracks, albums, playlists };
 }
 
 const kind = (uri: string) => uri.split(':').slice(-2)[0] || 'playlist';

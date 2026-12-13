@@ -69,7 +69,7 @@ Drop a JPEG named after the scene into `dashboards/hallway/public/backgrounds/` 
 
 ## Living room music
 
-A screen a guest understands at a glance: what's playing, big play and skip buttons, a volume slider, two mood buttons, and your playlists down the side. The sidebar collapses to a strip of covers, like Spotify's tablet app.
+A screen a guest understands at a glance: what's playing, big play and skip buttons, a volume slider, two mood buttons, Spotify search, and your playlists down the side. The sidebar collapses to a strip of covers, like Spotify's tablet app.
 
 **Needs** HA's Sonos and Spotify integrations, with Spotify linked in the Sonos app. Playlists come from the Spotify library in the Sonos media browser; the Sonos plays them straight from Spotify, so no audio passes through HA.
 
@@ -82,9 +82,10 @@ cp dashboards/living-room/public/config.example.json dashboards/living-room/publ
 | `rooms` | Sonos `media_player` entities. The first is the room the tablet is in and always plays; the others can be added from the speaker button. |
 | `presets` | The mood buttons. Each plays a Spotify URI (`spotify:playlist:<id>`, from Share, Copy link in Spotify) at a set `volume`. `allRooms: true` groups every room first. Icons: `dinner`, `party`. |
 | `playlists` | Playlist URIs to show, in order. Empty shows all your Spotify playlists. |
+| `search` | A [SpotifyPlus](https://github.com/thlucas1/homeassistantcomponent_spotifyplus) `media_player`. Turns on Spotify search (artists, songs, albums, playlists); leave it out to hide search. |
 | `maxVolume` | Top of the slider, 0 to 1. Keeps a guest from maxing out the speakers. |
 
-`DASH=living-room npm run dev` to try it; add `?demo` (or `?demo=collapsed`, `rooms`, `idle`) to see the layout with made-up music and no HA. Deploy with `npm run deploy -- living-room`, then open `/local/living-room/index.html`.
+`DASH=living-room npm run dev` to try it; add `?demo` (or `?demo=collapsed`, `rooms`, `search`, `idle`) to see the layout with made-up music and no HA. Deploy with `npm run deploy -- living-room`, then open `/local/living-room/index.html`.
 
 ## Development
 

@@ -30,6 +30,30 @@ export function findPlaylistsFolder(root: BrowseNode): BrowseNode | undefined {
     ?? root.children?.find((c) => /^playlists$/i.test(c.title));
 }
 
+type Raw = Record<string, unknown>;
+const str = (v: unknown) => (typeof v === 'string' && v ? v : undefined);
+
+/** One SpotifyPlus search result (a Spotify Web API object) as the screen shows it. Null for junk. */
+export function toItem(raw: unknown): MediaItem | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Raw;
+  const uri = str(r.uri), name = str(r.name);
+  if (!uri || !name) return null;
+  const album = (r.album ?? {}) as Raw;
+  const images = (Array.isArray(r.images) ? r.images : Array.isArray(album.images) ? album.images : []) as Raw[];
+  const image = str(r.image_url) ?? str(album.image_url) ?? str(images[1]?.url ?? images[0]?.url);
+  const artists = Array.isArray(r.artists) ? (r.artists as Raw[]).map((a) => str(a?.name)).filter(Boolean).join(', ') : '';
+  const owner = str(((r.owner ?? {}) as Raw).display_name);
+  return { uri, name, image, subtitle: artists || owner };
+}
+
+export interface SearchResults { artists: MediaItem[]; tracks: MediaItem[]; albums: MediaItem[]; playlists: MediaItem[] }
+
+export function toItems(response: unknown): MediaItem[] {
+  const items = ((response as Raw)?.result as Raw | undefined)?.items;
+  return (Array.isArray(items) ? items : []).map(toItem).filter((x): x is MediaItem => x !== null);
+}
+
 /** Orders playlists to match the pinned URIs; with no pins, returns them as is. */
 export function pickPlaylists(all: MediaItem[], pinned: string[]): MediaItem[] {
   if (!pinned.length) return all;

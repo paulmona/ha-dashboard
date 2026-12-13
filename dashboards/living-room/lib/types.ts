@@ -3,6 +3,8 @@ export interface MediaItem {
   uri: string;
   name: string;
   image?: string;
+  /** Artist for songs and albums, owner for playlists. */
+  subtitle?: string;
 }
 
 export interface Room {
@@ -32,6 +34,8 @@ export interface MusicConfig {
   presets: Preset[];
   /** Playlist URIs to show in the sidebar, in this order. Leave empty to show all your Spotify playlists. */
   playlists: string[];
+  /** A SpotifyPlus media_player. Turns on Spotify search; leave out to hide the search button. */
+  search?: string;
   /** Highest volume the slider reaches, 0 to 1. Keeps a guest from maxing out the speakers. */
   maxVolume: number;
 }

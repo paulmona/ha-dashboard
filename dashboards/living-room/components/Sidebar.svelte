@@ -3,9 +3,9 @@
   import Cover from './Cover.svelte';
   import type { MediaItem, Preset } from '../lib/types';
 
-  let { collapsed, presets, playlists, playingUri, loadingPlaylists, onToggle, onPreset, onPlaylist }: {
+  let { collapsed, presets, playlists, playingUri, loadingPlaylists, onToggle, onSearch, onPreset, onPlaylist }: {
     collapsed: boolean; presets: Preset[]; playlists: MediaItem[]; playingUri?: string; loadingPlaylists: boolean;
-    onToggle: () => void; onPreset: (p: Preset) => void; onPlaylist: (p: MediaItem) => void;
+    onToggle: () => void; onSearch?: () => void; onPreset: (p: Preset) => void; onPlaylist: (p: MediaItem) => void;
   } = $props();
 </script>
 
@@ -16,6 +16,12 @@
       <Icon name={collapsed ? 'chevron-right' : 'chevron-left'} size={28} />
     </button>
   </div>
+
+  {#if onSearch}
+    <button type="button" class="search" onclick={onSearch} aria-label="Search Spotify">
+      <Icon name="search" size={28} />{#if !collapsed}<span>Search Spotify</span>{/if}
+    </button>
+  {/if}
 
   {#if presets.length}
     {#if !collapsed}<div class="label section">Moods</div>{/if}
@@ -48,7 +54,10 @@
   .sidebar { width: 348px; flex-shrink: 0; display: flex; flex-direction: column; gap: 14px; padding: 18px 16px; border-radius: 28px;
     transition: width 0.25s ease; overflow: hidden; }
   .collapsed { width: 100px; padding: 18px 12px; align-items: center; }
-  .head, .presets, .section { flex-shrink: 0; }
+  .head, .search, .presets, .section { flex-shrink: 0; }
+  .search { display: flex; align-items: center; gap: 14px; height: 64px; padding: 0 18px; border-radius: 18px; border: 0; cursor: pointer;
+    background: #fff; color: #10161f; font-size: 21px; font-weight: 700; width: 100%; }
+  .collapsed .search { width: 72px; justify-content: center; padding: 0; }
   .head { display: flex; align-items: center; justify-content: space-between; min-height: 52px; width: 100%; }
   .collapsed .head { justify-content: center; }
   .title { font-size: 26px; font-weight: 700; padding-left: 6px; }
