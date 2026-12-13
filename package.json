@@ -1,7 +1,7 @@
 {
   "name": "ha-dashboard",
   "version": "0.1.0",
-  "description": "Purpose-built Home Assistant tablet dashboards: a hallway weather wall and a living-room music controller.",
+  "description": "Purpose-built Home Assistant tablet dashboards: a hallway weather wall and a music controller.",
   "license": "MIT",
   "type": "module",
   "private": true,

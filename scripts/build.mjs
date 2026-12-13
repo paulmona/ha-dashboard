@@ -1,4 +1,4 @@
-// Builds every dashboard, or only the ones named: npm run build -- living-room
+// Builds every dashboard, or only the ones named: npm run build -- music
 import { execSync } from 'node:child_process';
 import { readdirSync } from 'node:fs';
 
