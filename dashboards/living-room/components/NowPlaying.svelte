@@ -18,7 +18,7 @@
     </button>
     {#if idle}
       <h1 class="title">Nothing playing</h1>
-      <p class="hint">Pick a mood or a playlist on the left, or search Spotify.</p>
+      <p class="hint">Pick a mood or a playlist on the left.</p>
     {:else}
       <h1 class="title">{title}</h1>
       {#if artist}<p class="artist">{artist}</p>{/if}

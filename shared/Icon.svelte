@@ -15,7 +15,6 @@
     pause: 'M7 4h3.5v16H7zM13.5 4H17v16h-3.5z',
     next: 'M5 5l10 7-10 7zM18.5 5v14',
     prev: 'M19 5L9 12l10 7zM5.5 5v14',
-    search: 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM20 20l-4.8-4.8',
     'chevron-left': 'M15 5l-7 7 7 7',
     'chevron-right': 'M9 5l7 7-7 7',
     'volume-low': 'M4 9h4l5-4v14l-5-4H4zM16.5 9.5a3.5 3.5 0 0 1 0 5',

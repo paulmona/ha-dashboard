@@ -72,15 +72,28 @@ export function call(domain: string, name: string, data?: object, target?: HassS
   return callService(conn, domain, name, data, target);
 }
 
-/** For services that return data, such as music_assistant.search. */
-export async function callForResponse<T>(domain: string, name: string, data?: object, target?: HassServiceTarget): Promise<T> {
-  if (!conn) throw new Error('Not connected');
-  const r = (await callService(conn, domain, name, data, target, true)) as { response: T };
-  return r.response;
-}
-
 /** Fills the entity map without connecting, for ?demo previews of a dashboard's layout. */
 export function preview(e: HassEntities): void {
   entities = e;
   connected = true;
+}
+
+export interface BrowseNode {
+  title: string;
+  media_content_id: string;
+  media_content_type: string;
+  media_class?: string;
+  thumbnail?: string | null;
+  can_play?: boolean;
+  can_expand?: boolean;
+  children?: BrowseNode[];
+}
+
+/** Media browser of a media_player, as in HA's Media panel. Omit the ids for the top level. */
+export function browse(entityId: string, contentId?: string, contentType?: string): Promise<BrowseNode> {
+  if (!conn) return Promise.reject(new Error('Not connected'));
+  return conn.sendMessagePromise<BrowseNode>({
+    type: 'media_player/browse_media', entity_id: entityId,
+    ...(contentId ? { media_content_id: contentId, media_content_type: contentType } : {}),
+  });
 }

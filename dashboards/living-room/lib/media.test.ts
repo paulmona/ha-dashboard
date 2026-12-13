@@ -1,36 +1,48 @@
 import { describe, expect, it } from 'vitest';
-import { groupChanges, pickPlaylists, position, toItem, toSearchResults } from './media';
+import type { BrowseNode } from '$shared/ha.svelte';
+import { findPlaylistsFolder, groupChanges, pickPlaylists, position, spotifyUri, toPlaylists } from './media';
 
-describe('toItem', () => {
-  it('maps a track with its artists', () => {
-    expect(toItem({ uri: 'spotify://track/1', name: 'Song', media_type: 'track', image: 'http://i/1.jpg',
-      artists: [{ name: 'A' }, { name: 'B' }] }, 'track'))
-      .toEqual({ uri: 'spotify://track/1', name: 'Song', mediaType: 'track', image: 'http://i/1.jpg', subtitle: 'A, B' });
+const node = (title: string, id: string, extra: Partial<BrowseNode> = {}): BrowseNode =>
+  ({ title, media_content_id: id, media_content_type: 'playlist', ...extra });
+
+describe('spotifyUri', () => {
+  it('pulls the Spotify URI out of an HA browser id', () => {
+    expect(spotifyUri('spotify://01J9ABC/spotify:playlist:37i9dQZF1DX4xuWVBs4FgJ')).toBe('spotify:playlist:37i9dQZF1DX4xuWVBs4FgJ');
+    expect(spotifyUri('spotify:album:6deiaArbeoqp1xPEGdEKp1')).toBe('spotify:album:6deiaArbeoqp1xPEGdEKp1');
   });
-  it('uses the owner for playlists and tolerates a missing image', () => {
-    expect(toItem({ uri: 'spotify://playlist/9', name: 'Dinner', owner: 'Paul' }, 'playlist'))
-      .toEqual({ uri: 'spotify://playlist/9', name: 'Dinner', mediaType: 'playlist', image: undefined, subtitle: 'Paul' });
-  });
-  it('drops items without a uri or name', () => {
-    expect(toItem({ name: 'x' }, 'track')).toBeNull();
-    expect(toItem(null, 'track')).toBeNull();
+  it('rejects folders and junk', () => {
+    expect(spotifyUri('spotify://01J9ABC/current_user_playlists')).toBeNull();
+    expect(spotifyUri('')).toBeNull();
   });
 });
 
-describe('toSearchResults', () => {
-  it('returns empty lists for a missing or odd response', () => {
-    expect(toSearchResults(undefined)).toEqual({ artists: [], tracks: [], albums: [], playlists: [] });
-    expect(toSearchResults({ artists: 'nope' }).artists).toEqual([]);
+describe('toPlaylists', () => {
+  it('keeps playable Spotify items with their cover', () => {
+    const folder = node('Playlists', 'x', { children: [
+      node('Dinner', 'spotify://e/spotify:playlist:aaa', { thumbnail: 'https://i/1.jpg' }),
+      node('Folder', 'spotify://e/something_else'),
+      node('Locked', 'spotify://e/spotify:playlist:bbb', { can_play: false }),
+    ] });
+    expect(toPlaylists(folder)).toEqual([{ uri: 'spotify:playlist:aaa', name: 'Dinner', image: 'https://i/1.jpg' }]);
+  });
+});
+
+describe('findPlaylistsFolder', () => {
+  it('finds the playlists folder by id, then by title', () => {
+    const a = node('Root', 'r', { children: [node('Recently played', 'spotify://e/current_user_recently_played'), node('Your playlists', 'spotify://e/current_user_playlists')] });
+    expect(findPlaylistsFolder(a)?.title).toBe('Your playlists');
+    const b = node('Root', 'r', { children: [node('Playlists', 'p')] });
+    expect(findPlaylistsFolder(b)?.title).toBe('Playlists');
   });
 });
 
 describe('pickPlaylists', () => {
-  const lib = [{ uri: 'a', name: 'A', mediaType: 'playlist' as const }, { uri: 'b', name: 'B', mediaType: 'playlist' as const }];
+  const all = [{ uri: 'a', name: 'A' }, { uri: 'b', name: 'B' }];
   it('follows the pinned order and skips unknown pins', () => {
-    expect(pickPlaylists(lib, ['b', 'zzz', 'a']).map((p) => p.uri)).toEqual(['b', 'a']);
+    expect(pickPlaylists(all, ['b', 'zzz', 'a']).map((p) => p.uri)).toEqual(['b', 'a']);
   });
-  it('shows the whole library when nothing is pinned', () => {
-    expect(pickPlaylists(lib, [])).toBe(lib);
+  it('shows everything when nothing is pinned', () => {
+    expect(pickPlaylists(all, [])).toBe(all);
   });
 });
 

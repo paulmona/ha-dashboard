@@ -6,12 +6,12 @@ const art = (a: string, b: string) =>
   `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="400" height="400" fill="url(#g)"/></svg>`)}`;
 
 export const demoConfig: MusicConfig = {
-  title: 'Music', musicAssistant: 'demo', maxVolume: 0.7, playlists: [],
+  title: 'Music', spotify: 'media_player.spotify', maxVolume: 0.7, playlists: [],
   rooms: [{ name: 'Living Room', entity: 'media_player.lr' }, { name: 'Master Bedroom', entity: 'media_player.bed' },
     { name: 'Master Bathroom', entity: 'media_player.bath' }, { name: 'Gym', entity: 'media_player.gym' }],
   presets: [
-    { name: 'Dinner', caption: 'Quiet and mellow', icon: 'dinner', media: 'demo://dinner', mediaType: 'playlist', volume: 0.15 },
-    { name: 'Party', caption: 'Every room, louder', icon: 'party', media: 'demo://party', mediaType: 'playlist', volume: 0.35, allRooms: true },
+    { name: 'Dinner', caption: 'Quiet and mellow', icon: 'dinner', media: 'spotify:playlist:dinner', volume: 0.15 },
+    { name: 'Party', caption: 'Every room, louder', icon: 'party', media: 'spotify:playlist:party', volume: 0.35, allRooms: true },
   ],
 };
 
@@ -19,7 +19,7 @@ export const demoPlaylists: MediaItem[] = [
   ['Sunday Morning', '#f6d365', '#fda085'], ['90s Alternative', '#5f2c82', '#49a09d'], ['Dinner Jazz', '#3a1c71', '#d76d77'],
   ['Discover Weekly', '#11998e', '#38ef7d'], ['Daily Mix 1', '#2b5876', '#4e4376'], ['Road Trip', '#ee0979', '#ff6a00'],
   ['Focus', '#355c7d', '#6c5b7b'], ['Chill Hits', '#1d976c', '#93f9b9'],
-].map(([name, a, b], i) => ({ uri: `demo://pl/${i}`, name, mediaType: 'playlist', image: art(a, b) }));
+].map(([name, a, b], i) => ({ uri: `spotify:playlist:demo${i}`, name, image: art(a, b) }));
 
 export const demoEntities = (idle = false): HassEntities => ({
   'media_player.lr': {

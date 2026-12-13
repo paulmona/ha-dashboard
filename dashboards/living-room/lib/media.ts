@@ -1,36 +1,33 @@
-// Pure helpers for Music Assistant data. Kept free of HA calls so they can be tested.
-import type { MediaItem, MediaType } from './types';
+// Pure helpers, kept free of HA calls so they can be tested.
+import type { BrowseNode } from '$shared/ha.svelte';
+import type { MediaItem } from './types';
 
-type Raw = Record<string, unknown>;
-
-const str = (v: unknown) => (typeof v === 'string' && v ? v : undefined);
-const names = (v: unknown) =>
-  Array.isArray(v) ? v.map((a) => str((a as Raw)?.name)).filter(Boolean).join(', ') || undefined : undefined;
-
-/** Turns one item from music_assistant.search or get_library into what the screen needs. Returns null for junk. */
-export function toItem(raw: unknown, fallbackType: MediaType): MediaItem | null {
-  if (!raw || typeof raw !== 'object') return null;
-  const r = raw as Raw;
-  const uri = str(r.uri), name = str(r.name);
-  if (!uri || !name) return null;
-  const mediaType = (str(r.media_type) as MediaType | undefined) ?? fallbackType;
-  const subtitle = mediaType === 'playlist' ? str(r.owner) : names(r.artists);
-  return { uri, name, mediaType, image: str(r.image), subtitle };
+/**
+ * The plain Spotify URI inside a media browser id. HA's Spotify integration
+ * prefixes ids with its own scheme (spotify://<entry>/spotify:playlist:...),
+ * and Sonos only understands the spotify:playlist:... part.
+ */
+export function spotifyUri(id: string): string | null {
+  return id.match(/spotify:(?:user:[^:/]+:)?(?:playlist|album|track|artist|show|episode):[A-Za-z0-9]+/)?.[0] ?? null;
 }
 
-export interface SearchResults { artists: MediaItem[]; tracks: MediaItem[]; albums: MediaItem[]; playlists: MediaItem[] }
-
-export function toSearchResults(raw: unknown): SearchResults {
-  const r = (raw ?? {}) as Raw;
-  const list = (key: string, type: MediaType) =>
-    (Array.isArray(r[key]) ? (r[key] as unknown[]) : []).map((x) => toItem(x, type)).filter((x): x is MediaItem => x !== null);
-  return { artists: list('artists', 'artist'), tracks: list('tracks', 'track'), albums: list('albums', 'album'), playlists: list('playlists', 'playlist') };
+export function toPlaylists(node: BrowseNode): MediaItem[] {
+  return (node.children ?? []).flatMap((c) => {
+    const uri = c.can_play === false ? null : spotifyUri(c.media_content_id);
+    return uri ? [{ uri, name: c.title, image: c.thumbnail ?? undefined }] : [];
+  });
 }
 
-/** Orders library playlists to match the pinned URIs; with no pins, returns the library as is. */
-export function pickPlaylists(library: MediaItem[], pinned: string[]): MediaItem[] {
-  if (!pinned.length) return library;
-  const byUri = new Map(library.map((p) => [p.uri, p]));
+/** The top-level child of the Spotify browser that holds your playlists. */
+export function findPlaylistsFolder(root: BrowseNode): BrowseNode | undefined {
+  return root.children?.find((c) => /current_user_playlists/.test(c.media_content_id))
+    ?? root.children?.find((c) => /^playlists$/i.test(c.title));
+}
+
+/** Orders playlists to match the pinned URIs; with no pins, returns them as is. */
+export function pickPlaylists(all: MediaItem[], pinned: string[]): MediaItem[] {
+  if (!pinned.length) return all;
+  const byUri = new Map(all.map((p) => [p.uri, p]));
   return pinned.map((uri) => byUri.get(uri)).filter((p): p is MediaItem => p !== undefined);
 }
 
@@ -42,9 +39,9 @@ export function groupChanges(leader: string, current: string[], wanted: string[]
 }
 
 /** Where playback is right now, from the entity's position and when it was reported. */
-export function position(attrs: Raw, state: string, now: number): number | null {
-  const pos = attrs.media_position, dur = attrs.media_duration, at = str(attrs.media_position_updated_at);
+export function position(attrs: Record<string, unknown>, state: string, now: number): number | null {
+  const pos = attrs.media_position, dur = attrs.media_duration, at = attrs.media_position_updated_at;
   if (typeof pos !== 'number' || typeof dur !== 'number' || dur <= 0) return null;
-  const elapsed = state === 'playing' && at ? (now - Date.parse(at)) / 1000 : 0;
+  const elapsed = state === 'playing' && typeof at === 'string' ? (now - Date.parse(at)) / 1000 : 0;
   return Math.min(dur, Math.max(0, pos + elapsed)) / dur;
 }

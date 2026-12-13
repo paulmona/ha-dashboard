@@ -1,17 +1,13 @@
-export type MediaType = 'track' | 'album' | 'artist' | 'playlist' | 'radio';
-
 export interface MediaItem {
+  /** A Spotify URI such as spotify:playlist:37i9dQZF1DX4xuWVBs4FgJ, which Sonos plays directly. */
   uri: string;
   name: string;
-  mediaType: MediaType;
   image?: string;
-  /** Artist for tracks and albums, owner for playlists. */
-  subtitle?: string;
 }
 
 export interface Room {
   name: string;
-  /** The Music Assistant media_player for this speaker. */
+  /** The Sonos media_player for this speaker. */
   entity: string;
 }
 
@@ -19,9 +15,8 @@ export interface Preset {
   name: string;
   caption: string;
   icon: string;
-  /** A Music Assistant URI, for example spotify://playlist/37i9dQZF1DX4xuWVBs4FgJ */
+  /** A Spotify URI: spotify:playlist:<id>, spotify:album:<id>, ... */
   media: string;
-  mediaType: MediaType;
   /** 0 to 1, applied to every speaker in the group before playing. */
   volume: number;
   /** Group every room before playing (the party button). */
@@ -32,12 +27,12 @@ export interface Preset {
 export interface MusicConfig {
   title: string;
   hassUrl?: string;
-  /** Config entry id of the Music Assistant integration (Settings, Devices & services, Music Assistant, the id in the URL). */
-  musicAssistant: string;
+  /** The Spotify integration's media_player, used to list your playlists. */
+  spotify: string;
   /** The first room is the one this tablet is in and always plays; the others can be added. */
   rooms: Room[];
   presets: Preset[];
-  /** Playlist URIs to show in the sidebar, in this order. Leave empty to show your Spotify library playlists. */
+  /** Playlist URIs to show in the sidebar, in this order. Leave empty to show all your Spotify playlists. */
   playlists: string[];
   /** Highest volume the slider reaches, 0 to 1. Keeps a guest from maxing out the speakers. */
   maxVolume: number;

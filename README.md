@@ -5,7 +5,7 @@ Tablet dashboards for Home Assistant that look like purpose-built products, not 
 | Dashboard | What it is |
 |---|---|
 | `dashboards/hallway` | A wall tablet: full-screen weather scenes, the time, and a few controls. Described below. |
-| `dashboards/living-room` | A music controller for Sonos and Spotify through [Music Assistant](https://music-assistant.io): album art, playlists, search, volume, and one-tap moods. See [its section](#living-room-music). |
+| `dashboards/living-room` | A music controller for Sonos and Spotify: album art, playlists, volume, speaker grouping and one-tap moods. See [its section](#living-room-music). |
 
 ## Hallway
 
@@ -69,9 +69,9 @@ Drop a JPEG named after the scene into `dashboards/hallway/public/backgrounds/` 
 
 ## Living room music
 
-A screen a guest understands at a glance: what's playing, big play and skip buttons, a volume slider, two mood buttons, and your playlists down the side. The sidebar collapses to a strip of covers, like Spotify's tablet app. Search finds artists, songs, albums and playlists on Spotify; tapping a result plays it.
+A screen a guest understands at a glance: what's playing, big play and skip buttons, a volume slider, two mood buttons, and your playlists down the side. The sidebar collapses to a strip of covers, like Spotify's tablet app.
 
-**Needs** the Music Assistant add-on with its Spotify and Sonos providers set up, and the Music Assistant integration added in HA.
+**Needs** HA's Sonos and Spotify integrations, with Spotify linked in the Sonos app. Playlists come from the Spotify integration's media browser; the Sonos plays them straight from Spotify, so no audio passes through HA.
 
 ```sh
 cp dashboards/living-room/public/config.example.json dashboards/living-room/public/config.json
@@ -79,13 +79,13 @@ cp dashboards/living-room/public/config.example.json dashboards/living-room/publ
 
 | Key | What it is |
 |---|---|
-| `musicAssistant` | Config entry id of the Music Assistant integration: open it under Settings, Devices & services; the id is the last part of the URL. |
-| `rooms` | Music Assistant `media_player` entities. The first is the room the tablet is in and always plays; the others can be added from the speaker button. |
-| `presets` | The mood buttons. Each plays one item (`media` is a Music Assistant URI such as `spotify://playlist/<id>`) at a set `volume`. `allRooms: true` groups every room first. Icons: `dinner`, `party`. |
-| `playlists` | Playlist URIs to show, in order. Empty shows every playlist in your library. |
+| `spotify` | The Spotify integration's `media_player`, used to list your playlists. |
+| `rooms` | Sonos `media_player` entities. The first is the room the tablet is in and always plays; the others can be added from the speaker button. |
+| `presets` | The mood buttons. Each plays a Spotify URI (`spotify:playlist:<id>`, from Share, Copy link in Spotify) at a set `volume`. `allRooms: true` groups every room first. Icons: `dinner`, `party`. |
+| `playlists` | Playlist URIs to show, in order. Empty shows all your Spotify playlists. |
 | `maxVolume` | Top of the slider, 0 to 1. Keeps a guest from maxing out the speakers. |
 
-`DASH=living-room npm run dev` to try it; add `?demo` (or `?demo=collapsed`, `search`, `rooms`, `idle`) to see the layout with made-up music and no HA. Deploy with `npm run deploy -- living-room`, then open `/local/living-room/index.html`.
+`DASH=living-room npm run dev` to try it; add `?demo` (or `?demo=collapsed`, `rooms`, `idle`) to see the layout with made-up music and no HA. Deploy with `npm run deploy -- living-room`, then open `/local/living-room/index.html`.
 
 ## Development
 
