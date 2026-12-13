@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BrowseNode } from '$shared/ha.svelte';
-import { findPlaylistsFolder, groupChanges, pickPlaylists, position, spotifyUri, toPlaylists } from './media';
+import { findPlaylistsFolder, findSpotify, groupChanges, pickPlaylists, position, spotifyUri, toPlaylists } from './media';
 
 const node = (title: string, id: string, extra: Partial<BrowseNode> = {}): BrowseNode =>
   ({ title, media_content_id: id, media_content_type: 'playlist', ...extra });
@@ -33,6 +33,15 @@ describe('findPlaylistsFolder', () => {
     expect(findPlaylistsFolder(a)?.title).toBe('Your playlists');
     const b = node('Root', 'r', { children: [node('Playlists', 'p')] });
     expect(findPlaylistsFolder(b)?.title).toBe('Playlists');
+  });
+});
+
+describe('findSpotify', () => {
+  it('finds the Spotify library among Sonos sources', () => {
+    const root = node('Sonos', '', { children: [node('Favorites', 'favorites'), node('paulmona', 'spotify://01KKZGX73VZJ1R38QNG4XAECY1')] });
+    expect(findSpotify(root)?.title).toBe('paulmona');
+    expect(findSpotify(node('Sonos', '', { children: [node('Spotify', 'media-source://spotify')] }))?.title).toBe('Spotify');
+    expect(findSpotify(node('Sonos', '', { children: [node('Favorites', 'favorites')] }))).toBeUndefined();
   });
 });
 

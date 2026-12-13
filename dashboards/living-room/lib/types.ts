@@ -27,8 +27,6 @@ export interface Preset {
 export interface MusicConfig {
   title: string;
   hassUrl?: string;
-  /** The Spotify integration's media_player, used to list your playlists. */
-  spotify: string;
   /** The first room is the one this tablet is in and always plays; the others can be added. */
   rooms: Room[];
   presets: Preset[];

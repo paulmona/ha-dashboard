@@ -71,7 +71,7 @@ Drop a JPEG named after the scene into `dashboards/hallway/public/backgrounds/` 
 
 A screen a guest understands at a glance: what's playing, big play and skip buttons, a volume slider, two mood buttons, and your playlists down the side. The sidebar collapses to a strip of covers, like Spotify's tablet app.
 
-**Needs** HA's Sonos and Spotify integrations, with Spotify linked in the Sonos app. Playlists come from the Spotify integration's media browser; the Sonos plays them straight from Spotify, so no audio passes through HA.
+**Needs** HA's Sonos and Spotify integrations, with Spotify linked in the Sonos app. Playlists come from the Spotify library in the Sonos media browser; the Sonos plays them straight from Spotify, so no audio passes through HA.
 
 ```sh
 cp dashboards/living-room/public/config.example.json dashboards/living-room/public/config.json
@@ -79,7 +79,6 @@ cp dashboards/living-room/public/config.example.json dashboards/living-room/publ
 
 | Key | What it is |
 |---|---|
-| `spotify` | The Spotify integration's `media_player`, used to list your playlists. |
 | `rooms` | Sonos `media_player` entities. The first is the room the tablet is in and always plays; the others can be added from the speaker button. |
 | `presets` | The mood buttons. Each plays a Spotify URI (`spotify:playlist:<id>`, from Share, Copy link in Spotify) at a set `volume`. `allRooms: true` groups every room first. Icons: `dinner`, `party`. |
 | `playlists` | Playlist URIs to show, in order. Empty shows all your Spotify playlists. |

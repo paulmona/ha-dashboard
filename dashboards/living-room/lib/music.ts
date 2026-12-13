@@ -1,12 +1,18 @@
 // Everything the dashboard asks Home Assistant to do with music: Spotify lists, Sonos plays.
 import { browse, call, entity } from '$shared/ha.svelte';
-import { findPlaylistsFolder, groupChanges, toPlaylists } from './media';
+import { findPlaylistsFolder, findSpotify, groupChanges, toPlaylists } from './media';
 import type { MediaItem, Preset, Room } from './types';
 
-export async function spotifyPlaylists(spotify: string): Promise<MediaItem[]> {
-  const folder = findPlaylistsFolder(await browse(spotify));
-  if (!folder) throw new Error('No playlists folder in the Spotify media browser');
-  return toPlaylists(await browse(spotify, folder.media_content_id, folder.media_content_type));
+// Browsed through the Sonos: its media browser includes the Spotify library, while
+// the Spotify entity itself hides browsing whenever nothing is playing on it.
+export async function spotifyPlaylists(sonos: string): Promise<MediaItem[]> {
+  const root = await browse(sonos);
+  const spotify = findSpotify(root);
+  if (!spotify) throw new Error('No Spotify in the Sonos media browser');
+  const library = await browse(sonos, spotify.media_content_id, spotify.media_content_type);
+  const folder = findPlaylistsFolder(library);
+  if (!folder) throw new Error('No playlists folder in the Spotify library');
+  return toPlaylists(await browse(sonos, folder.media_content_id, folder.media_content_type));
 }
 
 const kind = (uri: string) => uri.split(':').slice(-2)[0] || 'playlist';

@@ -18,7 +18,13 @@ export function toPlaylists(node: BrowseNode): MediaItem[] {
   });
 }
 
-/** The top-level child of the Spotify browser that holds your playlists. */
+/** The Spotify library inside a player's media browser. */
+export function findSpotify(root: BrowseNode): BrowseNode | undefined {
+  return root.children?.find((c) => /^spotify:\/\//.test(c.media_content_id))
+    ?? root.children?.find((c) => /spotify/i.test(c.title));
+}
+
+/** The child of the Spotify library that holds your playlists. */
 export function findPlaylistsFolder(root: BrowseNode): BrowseNode | undefined {
   return root.children?.find((c) => /current_user_playlists/.test(c.media_content_id))
     ?? root.children?.find((c) => /^playlists$/i.test(c.title));

@@ -47,8 +47,8 @@
   async function refreshPlaylists() {
     if (!cfg) return;
     loadingPlaylists = true;
-    try { playlists = pickPlaylists(await spotifyPlaylists(cfg.spotify), cfg.playlists); }
-    catch { say("Couldn't load your playlists"); }
+    try { playlists = pickPlaylists(await spotifyPlaylists(cfg.rooms[0].entity), cfg.playlists); }
+    catch (e) { console.error(e); say(`Couldn't load your playlists: ${e instanceof Error ? e.message : (e as { message?: string })?.message ?? e}`); }
     finally { loadingPlaylists = false; }
   }
 

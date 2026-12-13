@@ -5,5 +5,5 @@ export async function loadConfig(): Promise<MusicConfig> {
   if (!res.ok) throw new Error('config.json not found next to index.html. Copy config.example.json and edit it.');
   const raw = (await res.json()) as Partial<MusicConfig>;
   if (!raw.rooms?.length) throw new Error('config.json needs at least one entry in "rooms".');
-  return { title: 'Music', spotify: 'media_player.spotify', presets: [], playlists: [], maxVolume: 0.7, ...raw } as MusicConfig;
+  return { title: 'Music', presets: [], playlists: [], maxVolume: 0.7, ...raw } as MusicConfig;
 }
