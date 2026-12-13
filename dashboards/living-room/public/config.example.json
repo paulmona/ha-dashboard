@@ -1,0 +1,18 @@
+{
+  "title": "Music",
+  "musicAssistant": "PASTE_THE_MUSIC_ASSISTANT_CONFIG_ENTRY_ID",
+  "maxVolume": 0.7,
+  "rooms": [
+    { "name": "Living Room", "entity": "media_player.living_room" },
+    { "name": "Master Bedroom", "entity": "media_player.master_bedroom" },
+    { "name": "Master Bathroom", "entity": "media_player.master_bathroom" },
+    { "name": "Gym", "entity": "media_player.gym" }
+  ],
+  "presets": [
+    { "name": "Dinner", "caption": "Quiet and mellow", "icon": "dinner",
+      "media": "spotify://playlist/YOUR_DINNER_PLAYLIST_ID", "mediaType": "playlist", "volume": 0.15, "shuffle": true },
+    { "name": "Party", "caption": "Every room, louder", "icon": "party",
+      "media": "spotify://playlist/YOUR_PARTY_PLAYLIST_ID", "mediaType": "playlist", "volume": 0.35, "allRooms": true, "shuffle": true }
+  ],
+  "playlists": []
+}

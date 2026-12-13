@@ -1,6 +1,13 @@
 # ha-dashboard
 
-A wall tablet dashboard for Home Assistant that looks like a purpose-built product, not a grid of cards.
+Tablet dashboards for Home Assistant that look like purpose-built products, not grids of cards. Each lives in its own folder under `dashboards/` and shares the look, the HA connection and the sign-in from `shared/`.
+
+| Dashboard | What it is |
+|---|---|
+| `dashboards/hallway` | A wall tablet: full-screen weather scenes, the time, and a few controls. Described below. |
+| `dashboards/living-room` | A music controller for Sonos and Spotify through [Music Assistant](https://music-assistant.io): album art, playlists, search, volume, and one-tap moods. See [its section](#living-room-music). |
+
+## Hallway
 
 - **Full-screen weather scenes.** A photo for each condition (sun, cloud, rain, storm, snow, wind, cold, heat, dusk, night) with live animation on top: rain density follows the measured rain rate and leans with the wind, snow drifts, lightning flashes when strikes are detected, frost creeps in from the edges as it gets colder, and a heat shimmer appears on hot days.
 - **Readable from across the hall.** The temperature is about 200 px tall and nothing on screen is smaller than 16 px.
@@ -23,10 +30,10 @@ Create a dedicated, non-admin HA user for the tablet (for example `hallway`) and
 
    ```sh
    npm install
-   cp public/config.example.json public/config.json
+   cp dashboards/hallway/public/config.example.json dashboards/hallway/public/config.json
    ```
 
-   Edit `public/config.json` with your entity IDs. `config.json` is git-ignored so your house stays out of the repo.
+   Edit `dashboards/hallway/public/config.json` with your entity IDs. `config.json` is git-ignored so your house stays out of the repo.
 
    | Key | What it is |
    |---|---|
@@ -38,18 +45,17 @@ Create a dedicated, non-admin HA user for the tablet (for example `hallway`) and
    | `tileGroups` | The control row. Each inner list is a group, separated by a divider. Kinds: `cover`, `lock`, `light`, `toggle`, `reading`. |
    | `guest` | Text and QR image for the guest card. Set `showsGuestCard: true` on the tile that turns guest mode on. |
 
-2. **Try it locally**: `npm run dev`, then open the printed URL. Set `hassUrl` in `config.json` to your HA address when running outside HA.
+2. **Try it locally**: `DASH=hallway npm run dev`, then open the printed URL. Set `hassUrl` in `config.json` to your HA address when running outside HA.
 
 3. **Deploy to Home Assistant.** Install the *Terminal & SSH* add-on with your public key, then create `.env`:
 
    ```sh
    HA_SSH=root@homeassistant.local
-   HA_PATH=/config/www/hallway
    ```
 
-   and run `npm run deploy`. Open `http://<your HA>/local/hallway/index.html` on the tablet.
+   and run `npm run deploy -- hallway`. It lands in `/config/www/hallway`. Open `http://<your HA>/local/hallway/index.html` on the tablet.
 
-   **No SSH?** `npm run publish:cdn` pushes the build to this repo's `deploy` branch and writes `ha/index.html`, which loads the app from jsDelivr pinned to that commit. Copy `ha/index.html` and `ha/config.json` into `/config/www/hallway/` with any file editor. Set `CDN_REPO=<you>/<fork>` to publish from your own fork.
+   **No SSH?** `npm run publish:cdn` pushes the build to this repo's `deploy` branch and writes `ha/<dashboard>/index.html`, which loads the app from jsDelivr pinned to that commit. Copy `ha/hallway/index.html` and `ha/hallway/config.json` into `/config/www/hallway/` with any file editor. Set `CDN_REPO=<you>/<fork>` to publish from your own fork.
 
 4. **Kiosk.** [Fully Kiosk Browser](https://www.fully-kiosk.com/) works well: point its start URL at the page above, and use its Home Assistant integration to turn the screen on from a presence or motion sensor.
 
@@ -59,14 +65,34 @@ Add `?scene=` to the URL to see a scene regardless of the weather: `sun-day`, `c
 
 ## Your own photos
 
-Drop a JPEG named after the scene into `public/backgrounds/` (for example `rain.jpg`, 1920 px wide, landscape). Anything missing falls back to a gradient. The bundled photos are from Unsplash under the [Unsplash License](https://unsplash.com/license); see `public/backgrounds/CREDITS.md`.
+Drop a JPEG named after the scene into `dashboards/hallway/public/backgrounds/` (for example `rain.jpg`, 1920 px wide, landscape). Anything missing falls back to a gradient. The bundled photos are from Unsplash under the [Unsplash License](https://unsplash.com/license); see `dashboards/hallway/public/backgrounds/CREDITS.md`.
+
+## Living room music
+
+A screen a guest understands at a glance: what's playing, big play and skip buttons, a volume slider, two mood buttons, and your playlists down the side. The sidebar collapses to a strip of covers, like Spotify's tablet app. Search finds artists, songs, albums and playlists on Spotify; tapping a result plays it.
+
+**Needs** the Music Assistant add-on with its Spotify and Sonos providers set up, and the Music Assistant integration added in HA.
+
+```sh
+cp dashboards/living-room/public/config.example.json dashboards/living-room/public/config.json
+```
+
+| Key | What it is |
+|---|---|
+| `musicAssistant` | Config entry id of the Music Assistant integration: open it under Settings, Devices & services; the id is the last part of the URL. |
+| `rooms` | Music Assistant `media_player` entities. The first is the room the tablet is in and always plays; the others can be added from the speaker button. |
+| `presets` | The mood buttons. Each plays one item (`media` is a Music Assistant URI such as `spotify://playlist/<id>`) at a set `volume`. `allRooms: true` groups every room first. Icons: `dinner`, `party`. |
+| `playlists` | Playlist URIs to show, in order. Empty shows every playlist in your library. |
+| `maxVolume` | Top of the slider, 0 to 1. Keeps a guest from maxing out the speakers. |
+
+`DASH=living-room npm run dev` to try it; add `?demo` (or `?demo=collapsed`, `search`, `rooms`, `idle`) to see the layout with made-up music and no HA. Deploy with `npm run deploy -- living-room`, then open `/local/living-room/index.html`.
 
 ## Development
 
 ```sh
-npm test        # scene and alert logic
+npm test        # scene, alert and music logic
 npm run check   # type check
-npm run build
+npm run build   # every dashboard, or: npm run build -- living-room
 ```
 
 ## License

@@ -1,0 +1,32 @@
+// ?demo shows the layout with made-up music and no Home Assistant, for screenshots and tweaking styles.
+import type { HassEntities } from 'home-assistant-js-websocket';
+import type { MediaItem, MusicConfig } from './types';
+
+const art = (a: string, b: string) =>
+  `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="400" height="400" fill="url(#g)"/></svg>`)}`;
+
+export const demoConfig: MusicConfig = {
+  title: 'Music', musicAssistant: 'demo', maxVolume: 0.7, playlists: [],
+  rooms: [{ name: 'Living Room', entity: 'media_player.lr' }, { name: 'Master Bedroom', entity: 'media_player.bed' },
+    { name: 'Master Bathroom', entity: 'media_player.bath' }, { name: 'Gym', entity: 'media_player.gym' }],
+  presets: [
+    { name: 'Dinner', caption: 'Quiet and mellow', icon: 'dinner', media: 'demo://dinner', mediaType: 'playlist', volume: 0.15 },
+    { name: 'Party', caption: 'Every room, louder', icon: 'party', media: 'demo://party', mediaType: 'playlist', volume: 0.35, allRooms: true },
+  ],
+};
+
+export const demoPlaylists: MediaItem[] = [
+  ['Sunday Morning', '#f6d365', '#fda085'], ['90s Alternative', '#5f2c82', '#49a09d'], ['Dinner Jazz', '#3a1c71', '#d76d77'],
+  ['Discover Weekly', '#11998e', '#38ef7d'], ['Daily Mix 1', '#2b5876', '#4e4376'], ['Road Trip', '#ee0979', '#ff6a00'],
+  ['Focus', '#355c7d', '#6c5b7b'], ['Chill Hits', '#1d976c', '#93f9b9'],
+].map(([name, a, b], i) => ({ uri: `demo://pl/${i}`, name, mediaType: 'playlist', image: art(a, b) }));
+
+export const demoEntities = (idle = false): HassEntities => ({
+  'media_player.lr': {
+    entity_id: 'media_player.lr', state: idle ? 'idle' : 'playing', context: { id: '', parent_id: null, user_id: null },
+    last_changed: '', last_updated: '',
+    attributes: { media_title: 'Everybody Wants to Rule the World', media_artist: 'Tears for Fears', media_album_name: 'Songs from the Big Chair',
+      entity_picture: art('#ff7e5f', '#2b5876'), volume_level: 0.22, group_members: ['media_player.lr', 'media_player.bath'],
+      media_position: 95, media_duration: 251, media_position_updated_at: new Date().toISOString() },
+  },
+});

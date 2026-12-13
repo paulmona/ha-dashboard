@@ -1,0 +1,138 @@
+<script lang="ts">
+  import { onMount } from 'svelte';
+  import { connect, entity, ha, preview } from '$shared/ha.svelte';
+  import Sidebar from './components/Sidebar.svelte';
+  import NowPlaying from './components/NowPlaying.svelte';
+  import VolumeBar from './components/VolumeBar.svelte';
+  import SearchPanel from './components/SearchPanel.svelte';
+  import RoomSheet from './components/RoomSheet.svelte';
+  import { loadConfig } from './lib/config';
+  import { demoConfig, demoEntities, demoPlaylists } from './lib/demo';
+  import { pickPlaylists, position } from './lib/media';
+  import { libraryPlaylists, members, play, search, setRooms, setVolume, startPreset, transport } from './lib/music';
+  import type { MediaItem, MusicConfig, Preset, Room } from './lib/types';
+
+  const COLLAPSE_KEY = 'living-room-sidebar-collapsed';
+
+  let cfg = $state<MusicConfig>();
+  let error = $state('');
+  let scale = $state(1);
+  let now = $state(Date.now());
+  let collapsed = $state(localStorage.getItem(COLLAPSE_KEY) === '1');
+  let searching = $state(false);
+  let picking = $state(false);
+  let roomsBusy = $state(false);
+  let playlists = $state<MediaItem[]>([]);
+  let loadingPlaylists = $state(true);
+  let lastPicked = $state<string>();
+  let toast = $state('');
+  let toastTimer: ReturnType<typeof setTimeout> | undefined;
+
+  onMount(() => {
+    const fit = () => (scale = Math.min(innerWidth / 1280, innerHeight / 800));
+    fit();
+    addEventListener('resize', fit);
+    const tick = setInterval(() => (now = Date.now()), 1000);
+    const demo = new URLSearchParams(location.search).get('demo');
+    if (demo !== null) {
+      // ?demo, or ?demo=collapsed|search|rooms|idle to preview one state.
+      cfg = demoConfig; preview(demoEntities(demo === 'idle')); playlists = demoPlaylists; loadingPlaylists = false;
+      collapsed = demo === 'collapsed'; searching = demo === 'search'; picking = demo === 'rooms';
+      return () => { clearInterval(tick); removeEventListener('resize', fit); };
+    }
+    loadConfig()
+      .then(async (c) => { cfg = c; await connect(c.hassUrl); await refreshPlaylists(); })
+      .catch((e) => (error = e instanceof Error ? e.message : String(e)));
+    return () => { clearInterval(tick); removeEventListener('resize', fit); };
+  });
+
+  async function refreshPlaylists() {
+    if (!cfg) return;
+    loadingPlaylists = true;
+    try { playlists = pickPlaylists(await libraryPlaylists(cfg.musicAssistant), cfg.playlists); }
+    catch { say("Couldn't load your playlists"); }
+    finally { loadingPlaylists = false; }
+  }
+
+  function say(msg: string) { toast = msg; clearTimeout(toastTimer); toastTimer = setTimeout(() => (toast = ''), 4000); }
+  const attempt = (msg: string) => (e: unknown) => { console.error(e); say(msg); };
+
+  const leader = $derived(cfg?.rooms[0].entity ?? '');
+  const p = $derived(entity(leader));
+  const attrs = $derived((p?.attributes ?? {}) as Record<string, unknown>);
+  const playing = $derived(p?.state === 'playing');
+  const title = $derived(p && p.state !== 'idle' && p.state !== 'off' ? (attrs.media_title as string | undefined) : undefined);
+  const art = $derived(title && attrs.entity_picture ? new URL(attrs.entity_picture as string, ha.hassUrl || location.origin).href : undefined);
+  const active = $derived(leader ? members(leader) : []);
+  const roomsLabel = $derived.by(() => {
+    if (!cfg) return '';
+    const names = cfg.rooms.filter((r) => active.includes(r.entity)).map((r) => r.name);
+    const first = cfg.rooms[0].name;
+    return names.length > 1 ? `${first} + ${names.length - 1} more` : first;
+  });
+  const volume = $derived(typeof attrs.volume_level === 'number' ? (attrs.volume_level as number) : null);
+
+  function pick(item: MediaItem) {
+    searching = false;
+    lastPicked = item.uri;
+    play(leader, item.uri, item.mediaType).catch(attempt(`Couldn't play ${item.name}`));
+  }
+  function preset(pr: Preset) {
+    if (!cfg) return;
+    lastPicked = pr.media;
+    say(`${pr.name}: starting${pr.allRooms ? ' in every room' : ''}…`);
+    startPreset(pr, cfg.rooms, cfg.maxVolume).catch(attempt(`Couldn't start ${pr.name}`));
+  }
+  async function toggleRoom(r: Room) {
+    roomsBusy = true;
+    const wanted = active.includes(r.entity) ? active.filter((e) => e !== r.entity) : [...active, r.entity];
+    try { await setRooms(leader, wanted); } catch (e) { attempt(`Couldn't change ${r.name}`)(e); }
+    finally { roomsBusy = false; }
+  }
+  function toggleSidebar() { collapsed = !collapsed; localStorage.setItem(COLLAPSE_KEY, collapsed ? '1' : '0'); }
+</script>
+
+<div class="backdrop" style:background-image={art ? `url("${art}")` : undefined}></div>
+
+<main style:transform={`translate(-50%, -50%) scale(${scale})`}>
+  {#if error}
+    <div class="message glass"><h1>Setup needed</h1><p>{error}</p></div>
+  {:else if cfg}
+    <Sidebar {collapsed} presets={cfg.presets} {playlists} {loadingPlaylists} playingUri={playing ? lastPicked : undefined}
+      onToggle={toggleSidebar} onSearch={() => (searching = true)} onPreset={preset} onPlaylist={pick} />
+
+    <div class="stage">
+      <NowPlaying {art} {title} artist={attrs.media_artist as string | undefined} album={attrs.media_album_name as string | undefined}
+        {playing} progress={title ? position(attrs, p?.state ?? '', now) : null} {roomsLabel}
+        onRooms={() => (picking = true)}
+        onPlayPause={() => transport(leader, 'media_play_pause').catch(attempt("Couldn't reach the speaker"))}
+        onNext={() => transport(leader, 'media_next_track').catch(attempt("Couldn't skip"))}
+        onPrev={() => transport(leader, 'media_previous_track').catch(attempt("Couldn't go back"))} />
+
+      <VolumeBar value={volume} max={cfg.maxVolume} onChange={(v) => setVolume(active, v).catch(attempt("Couldn't change the volume"))} />
+
+      {#if searching}
+        <SearchPanel run={(q) => search(cfg!.musicAssistant, q)} onPick={pick} onClose={() => (searching = false)} />
+      {/if}
+    </div>
+
+    {#if picking}
+      <RoomSheet rooms={cfg.rooms} {active} busy={roomsBusy} onToggle={toggleRoom} onClose={() => (picking = false)} />
+    {/if}
+
+    {#if toast}<div class="toast" role="status">{toast}</div>{/if}
+    {#if !ha.connected}<div class="offline">Reconnecting to Home Assistant…</div>{/if}
+  {/if}
+</main>
+
+<style>
+  .backdrop { position: fixed; inset: -60px; background: radial-gradient(circle at 30% 20%, #23314a, #0b1622 70%) center / cover;
+    filter: blur(50px) brightness(0.5) saturate(1.3); transition: background-image 0.6s; }
+  main { position: absolute; left: 50%; top: 50%; width: 1280px; height: 800px; padding: 28px; display: flex; gap: 28px; transform-origin: center; }
+  .stage { position: relative; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 24px; padding: 20px 8px 0 16px; }
+  .toast { position: absolute; left: 50%; bottom: 140px; transform: translateX(-50%); padding: 14px 22px; border-radius: 16px; z-index: 7;
+    background: rgba(16, 22, 31, 0.92); border: 1px solid var(--glass-line); font-size: 20px; font-weight: 600; }
+  .offline { position: absolute; right: 36px; top: 14px; font-size: 16px; font-weight: 600; padding: 6px 12px; border-radius: 10px; background: rgba(200, 60, 40, 0.8); z-index: 8; }
+  .message { margin: auto; max-width: 640px; padding: 32px 36px; font-size: 22px; line-height: 1.4; }
+  .message h1 { margin: 0 0 8px; font-size: 32px; }
+</style>

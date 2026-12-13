@@ -8,6 +8,7 @@ import {
   type Connection,
   type HassEntities,
   type HassEntity,
+  type HassServiceTarget,
 } from 'home-assistant-js-websocket';
 
 const TOKEN_KEY = 'ha-dashboard-tokens';
@@ -64,4 +65,22 @@ export async function connect(url?: string): Promise<void> {
 export function service(domain: string, name: string, entityId: string): Promise<unknown> {
   if (!conn) return Promise.reject(new Error('Not connected'));
   return callService(conn, domain, name, { entity_id: entityId });
+}
+
+export function call(domain: string, name: string, data?: object, target?: HassServiceTarget): Promise<unknown> {
+  if (!conn) return Promise.reject(new Error('Not connected'));
+  return callService(conn, domain, name, data, target);
+}
+
+/** For services that return data, such as music_assistant.search. */
+export async function callForResponse<T>(domain: string, name: string, data?: object, target?: HassServiceTarget): Promise<T> {
+  if (!conn) throw new Error('Not connected');
+  const r = (await callService(conn, domain, name, data, target, true)) as { response: T };
+  return r.response;
+}
+
+/** Fills the entity map without connecting, for ?demo previews of a dashboard's layout. */
+export function preview(e: HassEntities): void {
+  entities = e;
+  connected = true;
 }
