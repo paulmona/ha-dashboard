@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { entity, ha } from '../lib/ha.svelte';
+  import { entity, ha } from '$shared/ha.svelte';
 
   let { id, height }: { id: string; height: number } = $props();
   let tick = $state(0);

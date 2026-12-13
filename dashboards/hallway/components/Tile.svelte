@@ -1,6 +1,6 @@
 <script lang="ts">
-  import Icon from './Icon.svelte';
-  import { entity, num, service } from '../lib/ha.svelte';
+  import Icon from '$shared/Icon.svelte';
+  import { entity, num, service } from '$shared/ha.svelte';
   import type { TileConfig } from '../lib/types';
 
   let { tile }: { tile: TileConfig } = $props();

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Icon from './Icon.svelte';
+  import Icon from '$shared/Icon.svelte';
   import type { Alert } from '../lib/alerts';
 
   let { alert }: { alert: Alert } = $props();

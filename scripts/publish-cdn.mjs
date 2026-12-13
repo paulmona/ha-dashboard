@@ -1,18 +1,20 @@
-// Publishes the built app to the `deploy` branch and writes a tiny index.html
-// for Home Assistant that loads it from jsDelivr, pinned to that commit.
-// Only index.html and config.json then need to live in HA's www folder, which
-// suits setups that can write text files to HA but cannot copy binaries.
+// Publishes every built dashboard to the `deploy` branch and writes, for each,
+// a tiny index.html for Home Assistant that loads it from jsDelivr pinned to
+// that commit. Only index.html and config.json then need to live in HA's www
+// folder, which suits setups that can write text files to HA but cannot copy
+// binaries.
 //
-//   npm run publish:cdn            -> ha/index.html and ha/config.json to copy into /config/www/hallway
+//   npm run publish:cdn  ->  ha/<dashboard>/index.html and config.json, to copy into /config/www/<dashboard>/
 import { execSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 
 const REPO = process.env.CDN_REPO ?? 'paulmona/ha-dashboard';
 const sh = (cmd, opts = {}) => execSync(cmd, { stdio: ['ignore', 'pipe', 'inherit'], ...opts }).toString().trim();
 
+const dashes = readdirSync('dashboards');
 sh('npm run build');
 // config.json describes a house; it never goes to the public branch.
-rmSync('dist/config.json', { force: true });
+for (const d of dashes) rmSync(`dist/${d}/config.json`, { force: true });
 
 const wt = '.deploy-worktree';
 rmSync(wt, { recursive: true, force: true });
@@ -29,9 +31,11 @@ sh(`git -C ${wt} push -q origin deploy`);
 const sha = sh(`git -C ${wt} rev-parse HEAD`);
 sh(`git worktree remove --force ${wt}`);
 
-const base = `https://cdn.jsdelivr.net/gh/${REPO}@${sha}/`;
-const html = readFileSync('dist/index.html', 'utf8').replace(/(src|href)="\.\/(assets\/[^"]+)"/g, `$1="${base}$2"`);
-mkdirSync('ha', { recursive: true });
-writeFileSync('ha/index.html', html);
-if (existsSync('public/config.json')) cpSync('public/config.json', 'ha/config.json');
-console.log(`deploy@${sha}\nCopy ha/index.html and ha/config.json to /config/www/hallway/`);
+for (const d of dashes) {
+  const base = `https://cdn.jsdelivr.net/gh/${REPO}@${sha}/${d}/`;
+  const html = readFileSync(`dist/${d}/index.html`, 'utf8').replace(/(src|href)="\.\/(assets\/[^"]+)"/g, `$1="${base}$2"`);
+  mkdirSync(`ha/${d}`, { recursive: true });
+  writeFileSync(`ha/${d}/index.html`, html);
+  if (existsSync(`dashboards/${d}/public/config.json`)) cpSync(`dashboards/${d}/public/config.json`, `ha/${d}/config.json`);
+}
+console.log(`deploy@${sha}\nCopy ha/<dashboard>/index.html and config.json to /config/www/<dashboard>/`);

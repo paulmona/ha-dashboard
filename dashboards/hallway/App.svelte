@@ -6,7 +6,7 @@
   import AlertBanner from './components/AlertBanner.svelte';
   import GuestCard from './components/GuestCard.svelte';
   import { loadConfig } from './lib/config';
-  import { connect, entity, ha, num } from './lib/ha.svelte';
+  import { connect, entity, ha, num } from '$shared/ha.svelte';
   import { pickScene, type SceneKey } from './lib/scene';
   import { computeAlerts, lightningRecent } from './lib/alerts';
   import { conditionLabel, hPa, round, titleCase } from './lib/format';
