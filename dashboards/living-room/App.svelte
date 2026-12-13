@@ -33,17 +33,25 @@
     fit();
     addEventListener('resize', fit);
     const tick = setInterval(() => (now = Date.now()), 1000);
+    // Android can bring the status bar back over the installed app (e.g. after a remote screen wake);
+    // the next tap puts it back to full screen.
+    const installed = matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches;
+    const refull = () => {
+      if (installed && !document.fullscreenElement && innerHeight < screen.height)
+        document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
+    };
+    addEventListener('pointerdown', refull, true);
     const demo = new URLSearchParams(location.search).get('demo');
     if (demo !== null) {
       // ?demo, or ?demo=collapsed|rooms|search|idle to preview one state.
       cfg = demoConfig; preview(demoEntities(demo === 'idle')); playlists = demoPlaylists; loadingPlaylists = false;
       collapsed = demo === 'collapsed'; picking = demo === 'rooms'; searching = demo === 'search';
-      return () => { clearInterval(tick); removeEventListener('resize', fit); };
+      return () => { clearInterval(tick); removeEventListener('resize', fit); removeEventListener('pointerdown', refull, true); };
     }
     loadConfig()
       .then(async (c) => { cfg = c; await connect(c.hassUrl); await refreshPlaylists(); })
       .catch((e) => (error = e instanceof Error ? e.message : String(e)));
-    return () => { clearInterval(tick); removeEventListener('resize', fit); };
+    return () => { clearInterval(tick); removeEventListener('resize', fit); removeEventListener('pointerdown', refull, true); };
   });
 
   async function refreshPlaylists() {
