@@ -4,7 +4,7 @@
 // folder, which suits setups that can write text files to HA but cannot copy
 // binaries.
 //
-//   npm run publish:cdn  ->  ha/<dashboard>/index.html and config.json, to copy into /config/www/<dashboard>/
+//   npm run publish:cdn  ->  ha/<dashboard>/index.html, config.json (and manifest.webmanifest), to copy into /config/www/<dashboard>/
 import { execSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 
@@ -37,5 +37,9 @@ for (const d of dashes) {
   mkdirSync(`ha/${d}`, { recursive: true });
   writeFileSync(`ha/${d}/index.html`, html);
   if (existsSync(`dashboards/${d}/public/config.json`)) cpSync(`dashboards/${d}/public/config.json`, `ha/${d}/config.json`);
+  // A web app manifest has to come from HA's own origin; its icons can stay on the CDN.
+  if (existsSync(`dist/${d}/manifest.webmanifest`)) {
+    writeFileSync(`ha/${d}/manifest.webmanifest`, readFileSync(`dist/${d}/manifest.webmanifest`, 'utf8').replace(/"\.\/(icon-[^"]+)"/g, `"${base}$1"`));
+  }
 }
 console.log(`deploy@${sha}\nCopy ha/<dashboard>/index.html and config.json to /config/www/<dashboard>/`);
