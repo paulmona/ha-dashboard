@@ -1,10 +1,11 @@
 // Publishes every built dashboard to the `deploy` branch and writes, for each,
 // a tiny index.html for Home Assistant that loads it from jsDelivr pinned to
-// that commit. Only index.html and config.json then need to live in HA's www
+// that commit. Only a few small text files then need to live in HA's www
 // folder, which suits setups that can write text files to HA but cannot copy
 // binaries.
 //
-//   npm run publish:cdn  ->  ha/<dashboard>/index.html, config.json (and manifest.webmanifest), to copy into /config/www/<dashboard>/
+//   npm run publish:cdn  ->  ha/<dashboard>/build.json, index.html, config.json (and manifest.webmanifest),
+//   to copy into /config/www/<dashboard>/. After the first copy, a new build only needs build.json.
 import { execSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 
@@ -33,13 +34,26 @@ sh(`git worktree remove --force ${wt}`);
 
 for (const d of dashes) {
   const base = `https://cdn.jsdelivr.net/gh/${REPO}@${sha}/${d}/`;
-  const html = readFileSync(`dist/${d}/index.html`, 'utf8').replace(/(src|href)="\.\/(assets\/[^"]+)"/g, `$1="${base}$2"`);
+  // HA serves /local/ with a month-long cache, and an installed web app keeps showing whatever
+  // index.html it cached. So index.html never changes between builds: it reads the bundle's
+  // address from build.json, fetched uncached, and loads that.
+  const built = readFileSync(`dist/${d}/index.html`, 'utf8');
+  const js = built.match(/<script type="module"[^>]*src="\.\/(assets\/[^"]+\.js)"[^>]*><\/script>/);
+  const css = built.match(/<link rel="stylesheet"[^>]*href="\.\/(assets\/[^"]+\.css)"[^>]*>/);
+  if (!js || !css) throw new Error(`dist/${d}/index.html: bundle tags not found`);
+  const loader = `<script>
+    fetch('./build.json', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (b) {
+      var l = document.createElement('link'); l.rel = 'stylesheet'; l.crossOrigin = ''; l.href = b.css; document.head.appendChild(l);
+      var s = document.createElement('script'); s.type = 'module'; s.crossOrigin = ''; s.src = b.js; document.head.appendChild(s);
+    }).catch(function (e) { window.__bootError && window.__bootError('Could not read build.json: ' + e); });
+  </script>`;
   mkdirSync(`ha/${d}`, { recursive: true });
-  writeFileSync(`ha/${d}/index.html`, html);
+  writeFileSync(`ha/${d}/index.html`, built.replace(js[0], loader).replace(css[0], ''));
+  writeFileSync(`ha/${d}/build.json`, JSON.stringify({ js: base + js[1], css: base + css[1] }, null, 2) + '\n');
   if (existsSync(`dashboards/${d}/public/config.json`)) cpSync(`dashboards/${d}/public/config.json`, `ha/${d}/config.json`);
   // A web app manifest has to come from HA's own origin; its icons can stay on the CDN.
   if (existsSync(`dist/${d}/manifest.webmanifest`)) {
     writeFileSync(`ha/${d}/manifest.webmanifest`, readFileSync(`dist/${d}/manifest.webmanifest`, 'utf8').replace(/"\.\/(icon-[^"]+)"/g, `"${base}$1"`));
   }
 }
-console.log(`deploy@${sha}\nCopy ha/<dashboard>/index.html and config.json to /config/www/<dashboard>/`);
+console.log(`deploy@${sha}\nCopy ha/<dashboard>/build.json (and, if changed, index.html, config.json, manifest.webmanifest) to /config/www/<dashboard>/`);
