@@ -101,6 +101,8 @@ cp dashboards/music/public/config.example.json dashboards/music/public/config.js
 
 `DASH=music npm run dev` to try it; add `?demo` (or `?demo=collapsed`, `rooms`, `search`, `idle`, `listening`, `processing`, `responding`) to see the layout with made-up music and no HA. The screenshot above is `?demo`. Deploy with `npm run deploy -- music`, then open `/local/music/index.html`.
 
+Long-press a playlist to arrange the sidebar: drag to reorder, tap the minus to hide one (a playlist that's always running, say). Each tablet remembers its own arrangement; playlists it hasn't seen yet go at the end.
+
 It ships a web app manifest, so Chrome on Android can install it as a full-screen app (*Add to home screen*, *Install*). If Android brings the status bar back, for example after a remote screen wake, the next tap returns it to full screen.
 
 ## Development

@@ -61,6 +61,20 @@ export function pickPlaylists(all: MediaItem[], pinned: string[]): MediaItem[] {
   return pinned.map((uri) => byUri.get(uri)).filter((p): p is MediaItem => p !== undefined);
 }
 
+/** How this tablet has arranged its playlists: dragged into an order, some hidden. Kept in the browser. */
+export interface PlaylistLayout { order: string[]; hidden: string[] }
+
+/** Playlists in the tablet's order, hidden ones left out. Ones it hasn't seen yet go after, in Spotify's order. */
+export function arrangePlaylists(all: MediaItem[], layout: PlaylistLayout): MediaItem[] {
+  const hidden = new Set(layout.hidden);
+  const rank = new Map(layout.order.map((uri, i) => [uri, i]));
+  return all
+    .map((p, i) => ({ p, key: rank.get(p.uri) ?? layout.order.length + i }))
+    .filter(({ p }) => !hidden.has(p.uri))
+    .sort((a, b) => a.key - b.key)
+    .map(({ p }) => p);
+}
+
 /** Which speakers to add to and remove from the leader's group to end up with exactly `wanted`. */
 export function groupChanges(leader: string, current: string[], wanted: string[]): { join: string[]; unjoin: string[] } {
   const have = new Set(current.filter((e) => e !== leader));
