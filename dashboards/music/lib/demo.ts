@@ -6,7 +6,7 @@ const art = (a: string, b: string) =>
   `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="400" height="400" fill="url(#g)"/></svg>`)}`;
 
 export const demoConfig: MusicConfig = {
-  title: 'Music', search: 'media_player.spotifyplus_demo', maxVolume: 0.7, playlists: [],
+  title: 'Music', assist: { entity: 'assist_satellite.demo', name: 'Sunday' }, search: 'media_player.spotifyplus_demo', maxVolume: 0.7, playlists: [],
   rooms: [{ name: 'Living Room', entity: 'media_player.lr' }, { name: 'Master Bedroom', entity: 'media_player.bed' },
     { name: 'Master Bathroom', entity: 'media_player.bath' }, { name: 'Gym', entity: 'media_player.gym' }],
   presets: [
@@ -21,7 +21,11 @@ export const demoPlaylists: MediaItem[] = [
   ['Focus', '#355c7d', '#6c5b7b'], ['Chill Hits', '#1d976c', '#93f9b9'],
 ].map(([name, a, b], i) => ({ uri: `spotify:playlist:demo${i}`, name, image: art(a, b) }));
 
-export const demoEntities = (idle = false): HassEntities => ({
+export const demoEntities = (idle = false, assist = ''): HassEntities => ({
+  'assist_satellite.demo': {
+    entity_id: 'assist_satellite.demo', state: ['listening', 'processing', 'responding'].includes(assist) ? assist : 'idle',
+    context: { id: '', parent_id: null, user_id: null }, last_changed: '', last_updated: '', attributes: {},
+  },
   'media_player.lr': {
     entity_id: 'media_player.lr', state: idle ? 'idle' : 'playing', context: { id: '', parent_id: null, user_id: null },
     last_changed: '', last_updated: '',

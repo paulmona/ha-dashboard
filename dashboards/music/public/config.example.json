@@ -1,6 +1,7 @@
 {
   "title": "Music",
   "search": "media_player.spotifyplus_paul_m",
+  "assist": { "entity": "assist_satellite.tablet_assist_satellite", "name": "Assistant" },
   "maxVolume": 0.7,
   "rooms": [
     { "name": "Living Room", "entity": "media_player.living_room_sonos" },
