@@ -3,7 +3,7 @@
 
   let { state, name, known = false, color }: { state: string; name: string; known?: boolean; color?: string } = $props();
 
-  const label = $derived(state === 'listening' ? 'Listening…' : state === 'processing' ? (known ? `${name} is thinking…` : 'Thinking…') : name);
+  const label = $derived(state === 'listening' ? (known ? `${name} is listening…` : 'Listening…') : state === 'processing' ? (known ? `${name} is thinking…` : 'Thinking…') : name);
 </script>
 
 <!-- Purely visual: taps pass through, so the music controls keep working while the assistant talks. -->
