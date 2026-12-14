@@ -59,9 +59,9 @@ Create a dedicated, non-admin HA user for the tablet (for example `hallway`) and
 
    **No SSH?** `npm run publish:cdn` pushes the build to this repo's `deploy` branch and writes `ha/<dashboard>/`: an `index.html` that loads the app from jsDelivr, and a `build.json` naming the bundle for that commit. Copy the files in `ha/hallway/` into `/config/www/hallway/` with any file editor. Later builds only change `build.json`, which is read uncached, so tablets pick up a new build on reload even though HA caches `/local/` files for a month. Set `CDN_REPO=<you>/<fork>` to publish from your own fork.
 
-4. **Kiosk.** [Fully Kiosk Browser](https://www.fully-kiosk.com/) works well: point its start URL at the page above, and use its Home Assistant integration to turn the screen on from a presence or motion sensor.
+4. **Kiosk.** [HA Kiosk](tools/ha-kiosk) (in this repo) or [Fully Kiosk Browser](https://www.fully-kiosk.com/) both work. With Fully Kiosk, point its start URL at the page above, and use its Home Assistant integration to turn the screen on from a presence or motion sensor.
 
-   **Without Fully Kiosk** (the music dashboard is set up this way): open the page in Chrome and use *Add to home screen*, *Install*, so it runs full screen as an app. To wake the screen from a presence sensor, install the HA Companion app, give it the *Modify system settings* permission, and have an automation send it notification commands: `command_screen_on` to wake it, and `command_screen_off_timeout` (milliseconds) to keep it on while the room is occupied and let it sleep when it empties.
+   **Or just Chrome:** open the page in Chrome and use *Add to home screen*, *Install*, so it runs full screen as an app. To wake the screen from a presence sensor, install the HA Companion app, give it the *Modify system settings* permission, and have an automation send it notification commands: `command_screen_on` to wake it, and `command_screen_off_timeout` (milliseconds) to keep it on while the room is occupied and let it sleep when it empties.
 
 ## Previewing scenes
 
@@ -102,6 +102,10 @@ cp dashboards/music/public/config.example.json dashboards/music/public/config.js
 `DASH=music npm run dev` to try it; add `?demo` (or `?demo=collapsed`, `rooms`, `search`, `idle`, `listening`, `processing`, `responding`) to see the layout with made-up music and no HA. The screenshot above is `?demo`. Deploy with `npm run deploy -- music`, then open `/local/music/index.html`.
 
 It ships a web app manifest, so Chrome on Android can install it as a full-screen app (*Add to home screen*, *Install*). If Android brings the status bar back, for example after a remote screen wake, the next tap returns it to full screen.
+
+## HA Kiosk (optional)
+
+[`tools/ha-kiosk`](tools/ha-kiosk) is a small Android app that keeps a dashboard full screen on a wall tablet, and can use the front camera to wake the screen when someone walks up. The dashboards don't need it.
 
 ## Development
 

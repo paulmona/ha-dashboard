@@ -1,0 +1,8 @@
+<resources>
+    <style name="Kiosk" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#0b1622</item>
+        <item name="android:statusBarColor">#0b1622</item>
+        <item name="android:navigationBarColor">#0b1622</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">always</item>
+    </style>
+</resources>
