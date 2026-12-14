@@ -10,6 +10,7 @@
   import { loadConfig } from './lib/config';
   import { demoConfig, demoEntities, demoPlaylists } from './lib/demo';
   import { pickPlaylists, position } from './lib/media';
+  import { answeringAgent } from './lib/assist';
   import { members, play, search, setRooms, setShuffle, setVolume, spotifyPlaylists, startPreset, transport } from './lib/music';
   import type { MediaItem, MusicConfig, Preset, Room } from './lib/types';
 
@@ -38,6 +39,7 @@
     // the next tap puts it back to full screen.
     const installed = matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches;
     const refull = () => {
+      lastTouch = Date.now();
       if (installed && !document.fullscreenElement && innerHeight < screen.height)
         document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
     };
@@ -71,6 +73,14 @@
     const s = entity(cfg?.assist?.entity)?.state;
     return s === 'listening' || s === 'processing' || s === 'responding' ? s : undefined;
   });
+  // When this voice request started listening, in HA's clock, so it compares with the agents' timestamps.
+  let runStart = $state<string>();
+  $effect(() => {
+    const sat = entity(cfg?.assist?.entity);
+    if (!assistState) runStart = undefined;
+    else if (!runStart) runStart = sat?.last_changed;
+  });
+  const agent = $derived(answeringAgent(ha.entities, cfg?.assist, runStart));
   const p = $derived(entity(leader));
   const attrs = $derived((p?.attributes ?? {}) as Record<string, unknown>);
   const playing = $derived(p?.state === 'playing');
@@ -102,6 +112,15 @@
     try { await setRooms(leader, wanted); } catch (e) { attempt(`Couldn't change ${r.name}`)(e); }
     finally { roomsBusy = false; }
   }
+  // Fold the open sidebar away after cfg.sidebarTimeout seconds without a touch anywhere on the screen.
+  let lastTouch = $state(Date.now());
+  $effect(() => {
+    const secs = cfg?.sidebarTimeout;
+    if (collapsed || !secs) return;
+    const t = setTimeout(() => { collapsed = true; localStorage.setItem(COLLAPSE_KEY, '1'); }, Math.max(0, lastTouch + secs * 1000 - Date.now()));
+    return () => clearTimeout(t);
+  });
+
   function toggleSidebar() { collapsed = !collapsed; localStorage.setItem(COLLAPSE_KEY, collapsed ? '1' : '0'); }
 </script>
 
@@ -136,7 +155,7 @@
       <RoomSheet rooms={cfg.rooms} {active} busy={roomsBusy} onToggle={toggleRoom} onClose={() => (picking = false)} />
     {/if}
 
-    {#if assistState}<AssistOverlay state={assistState} name={cfg.assist?.name ?? 'Assistant'} />{/if}
+    {#if assistState}<AssistOverlay state={assistState} name={agent?.name ?? cfg.assist?.name ?? 'Assistant'} known={!!agent} color={agent?.color} />{/if}
 
     {#if toast}<div class="toast" role="status">{toast}</div>{/if}
     {#if !ha.connected}<div class="offline">Reconnecting to Home Assistant…</div>{/if}

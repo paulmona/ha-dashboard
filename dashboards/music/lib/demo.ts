@@ -6,7 +6,7 @@ const art = (a: string, b: string) =>
   `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="400" height="400" fill="url(#g)"/></svg>`)}`;
 
 export const demoConfig: MusicConfig = {
-  title: 'Music', assist: { entity: 'assist_satellite.demo', name: 'Sunday' }, search: 'media_player.spotifyplus_demo', maxVolume: 0.7, playlists: [],
+  title: 'Music', assist: { entity: 'assist_satellite.demo', name: 'Assistant', agents: { 'conversation.demo_sunday': { name: 'Sunday' }, 'conversation.demo_ha': { name: 'Home Assistant', color: '#18bcf2' } } }, search: 'media_player.spotifyplus_demo', maxVolume: 0.7, playlists: [],
   rooms: [{ name: 'Living Room', entity: 'media_player.lr' }, { name: 'Master Bedroom', entity: 'media_player.bed' },
     { name: 'Master Bathroom', entity: 'media_player.bath' }, { name: 'Gym', entity: 'media_player.gym' }],
   presets: [
@@ -22,9 +22,15 @@ export const demoPlaylists: MediaItem[] = [
 ].map(([name, a, b], i) => ({ uri: `spotify:playlist:demo${i}`, name, image: art(a, b) }));
 
 export const demoEntities = (idle = false, assist = ''): HassEntities => ({
+  // ?demo=processing or responding answers as Sunday; add &agent=ha for Home Assistant.
+  ...Object.fromEntries(['conversation.demo_sunday', 'conversation.demo_ha'].map((id) => [id, {
+    entity_id: id, context: { id: '', parent_id: null, user_id: null }, last_changed: '', last_updated: '', attributes: {},
+    state: ['processing', 'responding'].includes(assist) && (id === 'conversation.demo_ha') === (new URLSearchParams(location.search).get('agent') === 'ha')
+      ? new Date().toISOString() : '2026-01-01T00:00:00Z',
+  }])),
   'assist_satellite.demo': {
     entity_id: 'assist_satellite.demo', state: ['listening', 'processing', 'responding'].includes(assist) ? assist : 'idle',
-    context: { id: '', parent_id: null, user_id: null }, last_changed: '', last_updated: '', attributes: {},
+    context: { id: '', parent_id: null, user_id: null }, last_changed: new Date(Date.now() - 2000).toISOString(), last_updated: '', attributes: {},
   },
   'media_player.lr': {
     entity_id: 'media_player.lr', state: idle ? 'idle' : 'playing', context: { id: '', parent_id: null, user_id: null },

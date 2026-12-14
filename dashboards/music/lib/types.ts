@@ -26,6 +26,14 @@ export interface Preset {
   shuffle?: boolean;
 }
 
+export interface AssistAgent {
+  name: string;
+  /** Accent for the overlay, any CSS colour. */
+  color?: string;
+  /** The wake word phrase that calls this assistant, as the wake word sensor reports it. */
+  wakeWord?: string;
+}
+
 export interface MusicConfig {
   title: string;
   hassUrl?: string;
@@ -37,7 +45,16 @@ export interface MusicConfig {
   /** A SpotifyPlus media_player. Turns on Spotify search; leave out to hide the search button. */
   search?: string;
   /** A voice assistant on this tablet (an assist_satellite). While it listens, thinks or talks, an overlay says so. */
-  assist?: { entity: string; name?: string };
+  assist?: {
+    entity: string;
+    name?: string;
+    /** Conversation agents by entity id. The overlay names and colours whichever one answers (known from Thinking on). */
+    agents?: Record<string, AssistAgent>;
+    /** A sensor holding the last wake word heard (Ava's "Last Wake Word"). With `wakeWord` on each agent, the overlay knows the assistant from Listening on. */
+    wakeWordSensor?: string;
+  };
+  /** Seconds without a touch before the open sidebar folds itself away. Leave out to keep it open until closed. */
+  sidebarTimeout?: number;
   /** Highest volume the slider reaches, 0 to 1. Keeps a guest from maxing out the speakers. */
   maxVolume: number;
 }
