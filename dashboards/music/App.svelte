@@ -10,6 +10,7 @@
   import { loadConfig } from './lib/config';
   import { demoConfig, demoEntities, demoPlaylists } from './lib/demo';
   import { pickPlaylists, position } from './lib/media';
+  import { answeringAgent } from './lib/assist';
   import { members, play, search, setRooms, setShuffle, setVolume, spotifyPlaylists, startPreset, transport } from './lib/music';
   import type { MediaItem, MusicConfig, Preset, Room } from './lib/types';
 
@@ -71,6 +72,14 @@
     const s = entity(cfg?.assist?.entity)?.state;
     return s === 'listening' || s === 'processing' || s === 'responding' ? s : undefined;
   });
+  // When this voice request started listening, in HA's clock, so it compares with the agents' timestamps.
+  let runStart = $state<string>();
+  $effect(() => {
+    const sat = entity(cfg?.assist?.entity);
+    if (!assistState) runStart = undefined;
+    else if (!runStart) runStart = sat?.last_changed;
+  });
+  const agent = $derived(answeringAgent(ha.entities, cfg?.assist?.agents, runStart));
   const p = $derived(entity(leader));
   const attrs = $derived((p?.attributes ?? {}) as Record<string, unknown>);
   const playing = $derived(p?.state === 'playing');
@@ -136,7 +145,7 @@
       <RoomSheet rooms={cfg.rooms} {active} busy={roomsBusy} onToggle={toggleRoom} onClose={() => (picking = false)} />
     {/if}
 
-    {#if assistState}<AssistOverlay state={assistState} name={cfg.assist?.name ?? 'Assistant'} />{/if}
+    {#if assistState}<AssistOverlay state={assistState} name={agent?.name ?? cfg.assist?.name ?? 'Assistant'} known={!!agent} color={agent?.color} />{/if}
 
     {#if toast}<div class="toast" role="status">{toast}</div>{/if}
     {#if !ha.connected}<div class="offline">Reconnecting to Home Assistant…</div>{/if}
