@@ -108,6 +108,7 @@ It ships a web app manifest, so Chrome on Android can install it as a full-scree
 
 - On first launch it asks for the dashboard address, for example `https://<your HA>/local/music/index.html`. Five quick taps in the top-left corner change it.
 - It can be the tablet's home app (Settings, Apps, Default apps, Home app), so boot and the home button open the dashboard.
+- Optional motion detection: the front camera wakes the screen when someone walks up, and can post to an HA webhook so automations see it too. Frames are compared in memory at a few per second and never kept. Android requires a permanent "watching for motion" notification and shows its camera-in-use dot while it's on.
 - It retries if the network or HA isn't up yet, and keeps you signed in to HA like a browser does.
 
 Build with the Android SDK and JDK 17: `cd android && ./gradlew assembleDebug`, then sideload `app/build/outputs/apk/debug/app-debug.apk`. Screen on and off is still the HA Companion app's job (see Kiosk above).
