@@ -102,6 +102,16 @@ cp dashboards/music/public/config.example.json dashboards/music/public/config.js
 
 It ships a web app manifest, so Chrome on Android can install it as a full-screen app (*Add to home screen*, *Install*). If Android brings the status bar back, for example after a remote screen wake, the next tap returns it to full screen.
 
+## Android kiosk app
+
+`android/` is a tiny Android app (no libraries, Android 11+) that shows one dashboard full screen and keeps it that way: whenever Android brings the status or navigation bar back, after a screen wake or a notification, it hides them again. A web page can't, because browsers only allow full screen in response to a tap. It's a free alternative to Fully Kiosk for this one job.
+
+- On first launch it asks for the dashboard address, for example `https://<your HA>/local/music/index.html`. Five quick taps in the top-left corner change it.
+- It can be the tablet's home app (Settings, Apps, Default apps, Home app), so boot and the home button open the dashboard.
+- It retries if the network or HA isn't up yet, and keeps you signed in to HA like a browser does.
+
+Build with the Android SDK and JDK 17: `cd android && ./gradlew assembleDebug`, then sideload `app/build/outputs/apk/debug/app-debug.apk`. Screen on and off is still the HA Companion app's job (see Kiosk above).
+
 ## Development
 
 ```sh
