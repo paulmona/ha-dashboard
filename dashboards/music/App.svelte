@@ -39,6 +39,7 @@
     // the next tap puts it back to full screen.
     const installed = matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches;
     const refull = () => {
+      lastTouch = Date.now();
       if (installed && !document.fullscreenElement && innerHeight < screen.height)
         document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
     };
@@ -111,6 +112,15 @@
     try { await setRooms(leader, wanted); } catch (e) { attempt(`Couldn't change ${r.name}`)(e); }
     finally { roomsBusy = false; }
   }
+  // Fold the open sidebar away after cfg.sidebarTimeout seconds without a touch anywhere on the screen.
+  let lastTouch = $state(Date.now());
+  $effect(() => {
+    const secs = cfg?.sidebarTimeout;
+    if (collapsed || !secs) return;
+    const t = setTimeout(() => { collapsed = true; localStorage.setItem(COLLAPSE_KEY, '1'); }, Math.max(0, lastTouch + secs * 1000 - Date.now()));
+    return () => clearTimeout(t);
+  });
+
   function toggleSidebar() { collapsed = !collapsed; localStorage.setItem(COLLAPSE_KEY, collapsed ? '1' : '0'); }
 </script>
 

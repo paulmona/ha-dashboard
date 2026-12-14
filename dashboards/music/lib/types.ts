@@ -53,6 +53,8 @@ export interface MusicConfig {
     /** A sensor holding the last wake word heard (Ava's "Last Wake Word"). With `wakeWord` on each agent, the overlay knows the assistant from Listening on. */
     wakeWordSensor?: string;
   };
+  /** Seconds without a touch before the open sidebar folds itself away. Leave out to keep it open until closed. */
+  sidebarTimeout?: number;
   /** Highest volume the slider reaches, 0 to 1. Keeps a guest from maxing out the speakers. */
   maxVolume: number;
 }
