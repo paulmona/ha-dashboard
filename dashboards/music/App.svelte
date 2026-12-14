@@ -9,7 +9,7 @@
   import AssistOverlay from './components/AssistOverlay.svelte';
   import { loadConfig } from './lib/config';
   import { demoConfig, demoEntities, demoPlaylists } from './lib/demo';
-  import { pickPlaylists, position } from './lib/media';
+  import { arrangePlaylists, pickPlaylists, position, type PlaylistLayout } from './lib/media';
   import { answeringAgent } from './lib/assist';
   import { members, play, search, setRooms, setShuffle, setVolume, spotifyPlaylists, startPreset, transport } from './lib/music';
   import type { MediaItem, MusicConfig, Preset, Room } from './lib/types';
@@ -25,6 +25,15 @@
   let searching = $state(false);
   let roomsBusy = $state(false);
   let playlists = $state<MediaItem[]>([]);
+  // This tablet's own playlist order and hidden ones, arranged by long-pressing the sidebar.
+  const LAYOUT_KEY = 'music-playlist-layout';
+  let layout = $state<PlaylistLayout>((() => {
+    try { const l = JSON.parse(localStorage.getItem(LAYOUT_KEY) ?? ''); if (Array.isArray(l.order) && Array.isArray(l.hidden)) return l; } catch { /* first run */ }
+    return { order: [], hidden: [] };
+  })());
+  const shownPlaylists = $derived(arrangePlaylists(playlists, layout));
+  const hiddenCount = $derived(playlists.filter((p) => layout.hidden.includes(p.uri)).length);
+  function saveLayout(next: PlaylistLayout) { layout = next; localStorage.setItem(LAYOUT_KEY, JSON.stringify(next)); }
   let loadingPlaylists = $state(true);
   let lastPicked = $state<string>();
   let toast = $state('');
@@ -131,8 +140,11 @@
   {#if error}
     <div class="message glass"><h1>Setup needed</h1><p>{error}</p></div>
   {:else if cfg}
-    <Sidebar {collapsed} presets={cfg.presets} {playlists} {loadingPlaylists} playingUri={playing ? lastPicked : undefined}
-      onToggle={toggleSidebar} onSearch={cfg.search ? () => (searching = true) : undefined} onPreset={preset} onPlaylist={pick} />
+    <Sidebar {collapsed} presets={cfg.presets} playlists={shownPlaylists} {loadingPlaylists} {hiddenCount} playingUri={playing ? lastPicked : undefined}
+      onToggle={toggleSidebar} onSearch={cfg.search ? () => (searching = true) : undefined} onPreset={preset} onPlaylist={pick}
+      onArrange={(order) => saveLayout({ ...layout, order })}
+      onHide={(uri) => saveLayout({ ...layout, hidden: [...layout.hidden, uri] })}
+      onRestore={() => saveLayout({ ...layout, hidden: [] })} />
 
     <div class="stage">
       <NowPlaying {art} {title} artist={attrs.media_artist as string | undefined} album={attrs.media_album_name as string | undefined}

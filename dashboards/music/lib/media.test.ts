@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { BrowseNode } from '$shared/ha.svelte';
-import { findPlaylistsFolder, findSpotify, groupChanges, pickPlaylists, position, spotifyUri, toItems, toPlaylists } from './media';
+import { arrangePlaylists, findPlaylistsFolder, findSpotify, groupChanges, pickPlaylists, position, spotifyUri, toItems, toPlaylists } from './media';
+import type { MediaItem } from './types';
 
 const node = (title: string, id: string, extra: Partial<BrowseNode> = {}): BrowseNode =>
   ({ title, media_content_id: id, media_content_type: 'playlist', ...extra });
@@ -92,4 +93,13 @@ describe('toItems', () => {
     expect(toItems(undefined)).toEqual([]);
     expect(toItems({ result: { items: 'x' } })).toEqual([]);
   });
+});
+
+describe('arrangePlaylists', () => {
+  const all = ['a', 'b', 'c', 'd'].map((uri) => ({ uri, name: uri }) as MediaItem);
+  const uris = (l: { order: string[]; hidden: string[] }) => arrangePlaylists(all, l).map((p) => p.uri);
+  it('keeps Spotify order with no layout', () => expect(uris({ order: [], hidden: [] })).toEqual(['a', 'b', 'c', 'd']));
+  it('puts arranged ones first, new ones after', () => expect(uris({ order: ['c', 'a'], hidden: [] })).toEqual(['c', 'a', 'b', 'd']));
+  it('leaves out hidden ones', () => expect(uris({ order: ['c', 'a'], hidden: ['a', 'd'] })).toEqual(['c', 'b']));
+  it('ignores playlists that no longer exist', () => expect(uris({ order: ['gone', 'b'], hidden: ['gone'] })).toEqual(['b', 'a', 'c', 'd']));
 });
