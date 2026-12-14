@@ -1,17 +1,22 @@
 import type { HassEntities } from 'home-assistant-js-websocket';
-import type { AssistAgent } from './types';
+import type { MusicConfig } from './types';
 
 /**
- * Which assistant is answering the current voice request. HA doesn't expose the wake word to a non-admin
- * login, but each conversation agent's state is the time it last handled a request, so the one used since
- * this run started listening is the one answering. Unknown until the request reaches an agent.
+ * Which assistant this voice request is for.
+ *
+ * With a wake word sensor (Ava's "Last Wake Word"), that's known from the moment it starts listening: the agent
+ * whose `wakeWord` matches. Otherwise, or when the request didn't start with a wake word, fall back to the
+ * conversation agents' states, each the time it last handled a request: the one used since this run started is
+ * the one answering, known from Thinking on.
  */
-export function answeringAgent(entities: HassEntities, agents: Record<string, AssistAgent> | undefined, since: string | undefined) {
-  if (!agents || !since) return undefined;
+export function answeringAgent(entities: HassEntities, assist: MusicConfig['assist'], since: string | undefined) {
+  if (!assist?.agents || !since) return undefined;
+  const agents = Object.entries(assist.agents);
+
+  const heard = assist.wakeWordSensor ? entities[assist.wakeWordSensor]?.state.trim().toLowerCase() : '';
+  const byWakeWord = heard ? agents.find(([, a]) => a.wakeWord?.trim().toLowerCase() === heard)?.[1] : undefined;
+  if (byWakeWord) return byWakeWord;
+
   const start = Date.parse(since);
-  for (const [id, agent] of Object.entries(agents)) {
-    const used = Date.parse(entities[id]?.state ?? '');
-    if (used >= start) return agent;
-  }
-  return undefined;
+  return agents.find(([id]) => Date.parse(entities[id]?.state ?? '') >= start)?.[1];
 }

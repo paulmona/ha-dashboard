@@ -79,7 +79,7 @@
     if (!assistState) runStart = undefined;
     else if (!runStart) runStart = sat?.last_changed;
   });
-  const agent = $derived(answeringAgent(ha.entities, cfg?.assist?.agents, runStart));
+  const agent = $derived(answeringAgent(ha.entities, cfg?.assist, runStart));
   const p = $derived(entity(leader));
   const attrs = $derived((p?.attributes ?? {}) as Record<string, unknown>);
   const playing = $derived(p?.state === 'playing');
