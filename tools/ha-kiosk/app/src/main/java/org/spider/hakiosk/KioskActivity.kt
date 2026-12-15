@@ -7,6 +7,7 @@ import android.app.admin.DevicePolicyManager
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.AudioManager
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -48,8 +49,11 @@ class KioskActivity : Activity() {
     private val power by lazy { getSystemService(PowerManager::class.java) }
     private val policy by lazy { getSystemService(DevicePolicyManager::class.java) }
     private val admin by lazy { ComponentName(this, ScreenAdmin::class.java) }
+    private val audio by lazy { getSystemService(AudioManager::class.java) }
     private var voiceLock: PowerManager.WakeLock? = null
     private var voiceWokeAt = 0L
+    private var sleepAskedAt = 0L
+    private var silentSince = 0L
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -104,7 +108,9 @@ class KioskActivity : Activity() {
     @Suppress("DEPRECATION") // Turning the screen on has no non-deprecated API outside an activity's own window.
     private fun voiceWake() {
         if (!prefs.getBoolean("voice", false)) return
-        voiceWokeAt = System.currentTimeMillis()
+        // A follow-up question after the reply: keep the screen on, and keep the first wake for the touch check.
+        main.removeCallbacks(sleepWhenSilent)
+        if (voiceWokeAt == 0L) voiceWokeAt = System.currentTimeMillis()
         voiceLock?.takeIf { it.isHeld }?.release()
         voiceLock = power.newWakeLock(
             PowerManager.SCREEN_BRIGHT_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP or PowerManager.ON_AFTER_RELEASE,
@@ -112,12 +118,30 @@ class KioskActivity : Activity() {
         ).apply { acquire(VOICE_MAX_MS) }
     }
 
+    // HA calls the request done when the reply is sent, but the voice app is often still speaking it.
     private fun voiceSleep() {
+        if (!prefs.getBoolean("voice", false)) return
+        sleepAskedAt = System.currentTimeMillis()
+        silentSince = 0
+        main.removeCallbacks(sleepWhenSilent)
+        sleepWhenSilent.run()
+    }
+
+    // Wait until nothing on the tablet has been playing for a few seconds (the voice app speaks on the music stream).
+    private val sleepWhenSilent: Runnable = Runnable {
+        val now = System.currentTimeMillis()
+        if (audio.isMusicActive) silentSince = 0 else if (silentSince == 0L) silentSince = now
+        val done = silentSince != 0L && now - silentSince >= AFTER_REPLY_MS
+        if (done || now - sleepAskedAt > REPLY_MAX_MS) finishSleep() else main.postDelayed(sleepWhenSilent, 250)
+    }
+
+    private fun finishSleep() {
         voiceLock?.takeIf { it.isHeld }?.release()
         voiceLock = null
-        val woke = voiceWokeAt.also { voiceWokeAt = 0 }
-        if (woke == 0L || !prefs.getBoolean("voice", false) || lastTouch > woke - TOUCH_KEEPS_MS) return
-        if (!policy.isAdminActive(admin)) return
+        // If the wake never reached the page (screen off), count from now.
+        val woke = voiceWokeAt.takeIf { it != 0L } ?: sleepAskedAt
+        voiceWokeAt = 0
+        if (lastTouch > woke - TOUCH_KEEPS_MS || !policy.isAdminActive(admin)) return
         MotionService.quietUntil = System.currentTimeMillis() + MotionService.QUIET_MS
         policy.lockNow()
     }
@@ -245,6 +269,10 @@ class KioskActivity : Activity() {
         private const val VOICE_MAX_MS = 5 * 60_000L
         /** A touch this long before the request, or during it, means someone is using the screen: leave it on. */
         private const val TOUCH_KEEPS_MS = 30_000L
+        /** How long after the reply stops playing the screen stays on. */
+        private const val AFTER_REPLY_MS = 3_000L
+        /** Give up waiting for the reply to finish after this long, and sleep anyway. */
+        private const val REPLY_MAX_MS = 2 * 60_000L
     }
 
     private inner class KioskClient : WebViewClient() {
