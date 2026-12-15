@@ -127,10 +127,13 @@ class KioskActivity : Activity() {
         sleepWhenSilent.run()
     }
 
-    // Wait until nothing on the tablet has been playing for a few seconds (the voice app speaks on the music stream).
+    // Wait until nothing on the tablet has been playing for a few seconds. isMusicActive alone misses the reply:
+    // voice apps play it as "assistant" audio, which Android keeps on a stream of its own. Other apps' players are
+    // only listed here while they're actually playing.
     private val sleepWhenSilent: Runnable = Runnable {
         val now = System.currentTimeMillis()
-        if (audio.isMusicActive) silentSince = 0 else if (silentSince == 0L) silentSince = now
+        val playing = audio.isMusicActive || audio.activePlaybackConfigurations.isNotEmpty()
+        if (playing) silentSince = 0 else if (silentSince == 0L) silentSince = now
         val done = silentSince != 0L && now - silentSince >= AFTER_REPLY_MS
         if (done || now - sleepAskedAt > REPLY_MAX_MS) finishSleep() else main.postDelayed(sleepWhenSilent, 250)
     }
