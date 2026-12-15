@@ -15,6 +15,7 @@ It is a free alternative to Fully Kiosk Browser for this one job. It has no othe
 - Can be the tablet's home app, so the dashboard is what boot and the home button open.
 - Keeps you signed in to HA the way a browser does, and keeps retrying if Wi-Fi or HA isn't up yet (just after a power cut, for example).
 - **Optional motion detection.** The front camera watches for movement a few times a second and turns the screen on when it sees some. Movement keeps the screen on; once it stops, Android's normal screen timeout turns the screen off. It compares a coarse grid of brightness values in memory. No image is saved or sent anywhere.
+- **Optional voice wake.** With a dashboard that supports it (the music dashboard does), the screen wakes when the tablet's voice assistant starts listening and turns off 3 seconds after it has finished speaking its reply (or keeps going if it asks you a follow-up), even if the camera still sees movement. It stays on if someone touched the screen in the 30 seconds before the request or during it. After it turns off, motion won't wake it again until the room has been still for 10 seconds; a tap always does.
 - **Optional motion reporting.** It can post to an HA webhook on motion, so automations (lights, for example) can use it too.
 
 While motion detection is on, Android requires a permanent "Watching for motion" notification and shows its green camera-in-use dot. Both are expected.
@@ -37,6 +38,7 @@ Tap the top-left corner of the screen five times within three seconds. The setti
 - **Dashboard address.**
 - **Wake the screen on motion.** The first time you turn it on, Android asks for the camera and notification permissions.
 - **Motion sensitivity.** Low, Medium or High. Start with Medium. Lower it if passing light or a TV wakes the screen.
+- **Wake for the voice assistant, sleep after its reply.** Turning the screen off needs HA Kiosk to be a device admin (with only the "lock the screen" permission); Android asks when you turn this on. Without it the screen still wakes, and turns off on its normal timeout. Turn this off before uninstalling: Android won't remove an active device admin.
 - **Report motion to Home Assistant.** A webhook address. Leave it empty to keep motion on the tablet.
 
 ## Motion in Home Assistant

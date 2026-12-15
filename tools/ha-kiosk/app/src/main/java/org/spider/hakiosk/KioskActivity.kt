@@ -3,14 +3,20 @@ package org.spider.hakiosk
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.AlertDialog
+import android.app.admin.DevicePolicyManager
+import android.content.ComponentName
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.AudioManager
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.text.InputType
 import android.view.MotionEvent
 import android.view.WindowInsets
 import android.view.WindowInsetsController
+import android.webkit.JavascriptInterface
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
@@ -28,7 +34,8 @@ import android.widget.TextView
  * back (screen wake, a notification, a swipe), they're hidden again. A web page can't do that by itself, because
  * browsers only allow full screen in response to a tap.
  *
- * Optionally watches the front camera for motion to wake the screen (see [MotionService]).
+ * Optionally watches the front camera for motion to wake the screen (see [MotionService]), and lets the dashboard
+ * wake the screen for a voice request and turn it off once the reply is done (see [Voice]).
  *
  * Five quick taps in the top-left corner open the settings.
  */
@@ -38,6 +45,15 @@ class KioskActivity : Activity() {
     private val prefs by lazy { getSharedPreferences("kiosk", MODE_PRIVATE) }
     private var cornerTaps = 0
     private var firstCornerTap = 0L
+    private var lastTouch = 0L
+    private val power by lazy { getSystemService(PowerManager::class.java) }
+    private val policy by lazy { getSystemService(DevicePolicyManager::class.java) }
+    private val admin by lazy { ComponentName(this, ScreenAdmin::class.java) }
+    private val audio by lazy { getSystemService(AudioManager::class.java) }
+    private var voiceLock: PowerManager.WakeLock? = null
+    private var voiceWokeAt = 0L
+    private var sleepAskedAt = 0L
+    private var silentSince = 0L
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -50,6 +66,7 @@ class KioskActivity : Activity() {
             settings.mediaPlaybackRequiresUserGesture = false
             setBackgroundColor(0xFF0B1622.toInt())
             webViewClient = KioskClient()
+            addJavascriptInterface(Voice(), "HaKiosk")
         }
         setContentView(web)
 
@@ -76,6 +93,60 @@ class KioskActivity : Activity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         if (checkSelfPermission(android.Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) MotionService.start(this)
+    }
+
+    /**
+     * Called by the dashboard as its voice assistant starts listening and once it has finished answering. Wakes the
+     * screen for the request and turns it off afterwards, unless someone was using the screen by hand. Needs the
+     * "voice" setting; turning the screen off also needs [ScreenAdmin] to be enabled.
+     */
+    private inner class Voice {
+        @JavascriptInterface fun wake() { main.post(::voiceWake) }
+        @JavascriptInterface fun sleep() { main.post(::voiceSleep) }
+    }
+
+    @Suppress("DEPRECATION") // Turning the screen on has no non-deprecated API outside an activity's own window.
+    private fun voiceWake() {
+        if (!prefs.getBoolean("voice", false)) return
+        // A follow-up question after the reply: keep the screen on, and keep the first wake for the touch check.
+        main.removeCallbacks(sleepWhenSilent)
+        if (voiceWokeAt == 0L) voiceWokeAt = System.currentTimeMillis()
+        voiceLock?.takeIf { it.isHeld }?.release()
+        voiceLock = power.newWakeLock(
+            PowerManager.SCREEN_BRIGHT_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP or PowerManager.ON_AFTER_RELEASE,
+            "hakiosk:voice"
+        ).apply { acquire(VOICE_MAX_MS) }
+    }
+
+    // HA calls the request done when the reply is sent, but the voice app is often still speaking it.
+    private fun voiceSleep() {
+        if (!prefs.getBoolean("voice", false)) return
+        sleepAskedAt = System.currentTimeMillis()
+        silentSince = 0
+        main.removeCallbacks(sleepWhenSilent)
+        sleepWhenSilent.run()
+    }
+
+    // Wait until nothing on the tablet has been playing for a few seconds. isMusicActive alone misses the reply:
+    // voice apps play it as "assistant" audio, which Android keeps on a stream of its own. Other apps' players are
+    // only listed here while they're actually playing.
+    private val sleepWhenSilent: Runnable = Runnable {
+        val now = System.currentTimeMillis()
+        val playing = audio.isMusicActive || audio.activePlaybackConfigurations.isNotEmpty()
+        if (playing) silentSince = 0 else if (silentSince == 0L) silentSince = now
+        val done = silentSince != 0L && now - silentSince >= AFTER_REPLY_MS
+        if (done || now - sleepAskedAt > REPLY_MAX_MS) finishSleep() else main.postDelayed(sleepWhenSilent, 250)
+    }
+
+    private fun finishSleep() {
+        voiceLock?.takeIf { it.isHeld }?.release()
+        voiceLock = null
+        // If the wake never reached the page (screen off), count from now.
+        val woke = voiceWokeAt.takeIf { it != 0L } ?: sleepAskedAt
+        voiceWokeAt = 0
+        if (lastTouch > woke - TOUCH_KEEPS_MS || !policy.isAdminActive(admin)) return
+        MotionService.quietUntil = System.currentTimeMillis() + MotionService.QUIET_MS
+        policy.lockNow()
     }
 
     private val hideBars = Runnable {
@@ -108,6 +179,7 @@ class KioskActivity : Activity() {
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
+            lastTouch = System.currentTimeMillis()
             val corner = 96 * resources.displayMetrics.density
             if (ev.x < corner && ev.y < corner) {
                 val now = System.currentTimeMillis()
@@ -140,6 +212,10 @@ class KioskActivity : Activity() {
                 })
             }
         }
+        val voice = CheckBox(this).apply {
+            text = "Wake for the voice assistant, sleep after its reply"
+            isChecked = prefs.getBoolean("voice", false)
+        }
         val webhook = EditText(this).apply {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
             hint = "Optional: https://<your HA>/api/webhook/<id>"
@@ -153,6 +229,7 @@ class KioskActivity : Activity() {
             addView(motion)
             addView(TextView(context).apply { text = "Motion sensitivity" })
             addView(sensitivity)
+            addView(voice)
             addView(TextView(context).apply { text = "Report motion to Home Assistant" })
             addView(webhook)
         }
@@ -169,13 +246,36 @@ class KioskActivity : Activity() {
                     .putBoolean("motion", motion.isChecked)
                     .putString("sensitivity", Sensitivity.entries[maxOf(0, sensitivity.checkedRadioButtonId - 1)].name)
                     .putString("webhook", webhook.text.toString().trim())
+                    .putBoolean("voice", voice.isChecked)
                     .apply()
+                applyVoice()
                 if (changed) web.loadUrl(address)
                 // Restart so a new sensitivity or webhook takes effect.
                 MotionService.stop(this)
                 applyMotion()
             }
             .show()
+    }
+
+    // Turning the screen off needs the device admin; ask for it when the option is turned on, and give it up when
+    // it's turned off (Android won't uninstall an app while it's an active admin).
+    private fun applyVoice() {
+        val on = prefs.getBoolean("voice", false)
+        if (on && !policy.isAdminActive(admin)) startActivity(Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN)
+            .putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, admin)
+            .putExtra(DevicePolicyManager.EXTRA_ADD_EXPLANATION, getString(R.string.admin_description)))
+        if (!on && policy.isAdminActive(admin)) policy.removeActiveAdmin(admin)
+    }
+
+    companion object {
+        /** The longest a voice request keeps the screen on, in case the dashboard never says it's done. */
+        private const val VOICE_MAX_MS = 5 * 60_000L
+        /** A touch this long before the request, or during it, means someone is using the screen: leave it on. */
+        private const val TOUCH_KEEPS_MS = 30_000L
+        /** How long after the reply stops playing the screen stays on. */
+        private const val AFTER_REPLY_MS = 3_000L
+        /** Give up waiting for the reply to finish after this long, and sleep anyway. */
+        private const val REPLY_MAX_MS = 2 * 60_000L
     }
 
     private inner class KioskClient : WebViewClient() {

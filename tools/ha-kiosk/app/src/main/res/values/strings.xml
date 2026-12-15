@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">HA Kiosk</string>
+    <string name="admin_label">HA Kiosk screen off</string>
+    <string name="admin_description">Turns the screen off when the voice assistant has finished answering.</string>
 </resources>

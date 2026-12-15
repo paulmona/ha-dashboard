@@ -90,6 +90,15 @@
     else if (!runStart) runStart = sat?.last_changed;
   });
   const agent = $derived(answeringAgent(ha.entities, cfg?.assist, runStart));
+  // Inside HA Kiosk (tools/ha-kiosk), wake the screen when the assistant starts listening and let it sleep once the
+  // reply is done. Announcements and timers don't start with listening, so they don't wake it.
+  const kiosk = (window as { HaKiosk?: { wake(): void; sleep(): void } }).HaKiosk;
+  let voiceRun = false;
+  $effect(() => {
+    if (!kiosk) return;
+    if (assistState === 'listening' && !voiceRun) { voiceRun = true; kiosk.wake(); }
+    else if (!assistState && voiceRun) { voiceRun = false; kiosk.sleep(); }
+  });
   const p = $derived(entity(leader));
   const attrs = $derived((p?.attributes ?? {}) as Record<string, unknown>);
   const playing = $derived(p?.state === 'playing');
