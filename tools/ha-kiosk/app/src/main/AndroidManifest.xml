@@ -35,5 +35,18 @@
             android:name=".MotionService"
             android:exported="false"
             android:foregroundServiceType="camera" />
+
+        <!-- Optional: lets the kiosk turn the screen off after a voice reply. -->
+        <receiver
+            android:name=".ScreenAdmin"
+            android:label="@string/admin_label"
+            android:description="@string/admin_description"
+            android:permission="android.permission.BIND_DEVICE_ADMIN"
+            android:exported="true">
+            <meta-data android:name="android.app.device_admin" android:resource="@xml/device_admin" />
+            <intent-filter>
+                <action android:name="android.app.action.DEVICE_ADMIN_ENABLED" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

@@ -148,7 +148,10 @@ class MotionService : Service() {
     private fun onMotion(now: Long) {
         if (now - lastMotion < 1000) return
         lastMotion = now
-        power.newWakeLock(
+        // Just after a voice reply put the screen to sleep, motion doesn't wake it until the room has been still
+        // for a while; otherwise whoever just spoke would wake it straight back up.
+        if (now < quietUntil) quietUntil = now + QUIET_MS
+        else power.newWakeLock(
             PowerManager.SCREEN_BRIGHT_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP or PowerManager.ON_AFTER_RELEASE,
             "hakiosk:wake"
         ).acquire(1000)
@@ -173,6 +176,8 @@ class MotionService : Service() {
 
     companion object {
         private const val TAG = "HaKioskMotion"
+        const val QUIET_MS = 10_000L
+        @Volatile var quietUntil = 0L
         fun start(ctx: Context) = ctx.startForegroundService(Intent(ctx, MotionService::class.java))
         fun stop(ctx: Context) = ctx.stopService(Intent(ctx, MotionService::class.java))
     }
