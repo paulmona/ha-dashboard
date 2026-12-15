@@ -54,6 +54,8 @@ class KioskActivity : Activity() {
     private var voiceWokeAt = 0L
     private var sleepAskedAt = 0L
     private var silentSince = 0L
+    private val levels = VoiceLevels { l -> main.post { pushLevels(l) } }
+    private var levelsSilent = true
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -92,7 +94,24 @@ class KioskActivity : Activity() {
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        if (requestCode == LEVELS_REQUEST) return applyLevels()
         if (checkSelfPermission(android.Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) MotionService.start(this)
+    }
+
+    // The dashboard's speaking bars follow the tablet's sound output while the screen is on.
+    private fun applyLevels() {
+        if (!prefs.getBoolean("levels", false)) return levels.stop()
+        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED)
+            return requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), LEVELS_REQUEST)
+        levels.start()
+    }
+
+    // Only send while there's sound, plus the one silent reading that drops the bars.
+    private fun pushLevels(l: FloatArray) {
+        val silent = l.all { it < 0.02f }
+        if (silent && levelsSilent) return
+        levelsSilent = silent
+        web.evaluateJavascript("window.haKioskLevels && window.haKioskLevels([${l.joinToString(",") { "%.2f".format(it) }}])", null)
     }
 
     /**
@@ -158,7 +177,14 @@ class KioskActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        if (prefs.getBoolean("levels", false) &&
+            checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) levels.start()
         hideBars.run()
+    }
+
+    override fun onPause() {
+        levels.stop()
+        super.onPause()
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -216,6 +242,10 @@ class KioskActivity : Activity() {
             text = "Wake for the voice assistant, sleep after its reply"
             isChecked = prefs.getBoolean("voice", false)
         }
+        val voiceLevels = CheckBox(this).apply {
+            text = "Move the speaking bars with the assistant's voice (asks for the microphone)"
+            isChecked = prefs.getBoolean("levels", false)
+        }
         val webhook = EditText(this).apply {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
             hint = "Optional: https://<your HA>/api/webhook/<id>"
@@ -230,6 +260,7 @@ class KioskActivity : Activity() {
             addView(TextView(context).apply { text = "Motion sensitivity" })
             addView(sensitivity)
             addView(voice)
+            addView(voiceLevels)
             addView(TextView(context).apply { text = "Report motion to Home Assistant" })
             addView(webhook)
         }
@@ -247,8 +278,10 @@ class KioskActivity : Activity() {
                     .putString("sensitivity", Sensitivity.entries[maxOf(0, sensitivity.checkedRadioButtonId - 1)].name)
                     .putString("webhook", webhook.text.toString().trim())
                     .putBoolean("voice", voice.isChecked)
+                    .putBoolean("levels", voiceLevels.isChecked)
                     .apply()
                 applyVoice()
+                applyLevels()
                 if (changed) web.loadUrl(address)
                 // Restart so a new sensitivity or webhook takes effect.
                 MotionService.stop(this)
@@ -276,6 +309,7 @@ class KioskActivity : Activity() {
         private const val AFTER_REPLY_MS = 3_000L
         /** Give up waiting for the reply to finish after this long, and sleep anyway. */
         private const val REPLY_MAX_MS = 2 * 60_000L
+        private const val LEVELS_REQUEST = 2
     }
 
     private inner class KioskClient : WebViewClient() {
