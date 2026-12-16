@@ -1,7 +1,9 @@
 <script lang="ts">
   import { fade } from 'svelte/transition';
 
-  let { state, name, known = false, color }: { state: string; name: string; known?: boolean; color?: string } = $props();
+  // levels: the tablet's sound in five bands, 0 to 1, from HA Kiosk. With them the bars follow the voice.
+  let { state, name, known = false, color, levels }: { state: string; name: string; known?: boolean; color?: string; levels?: number[] } = $props();
+  const live = $derived(!!levels?.some((v) => v >= 0.02));
 
   const label = $derived(state === 'listening' ? (known ? `${name} is listening…` : 'Listening…') : state === 'processing' ? (known ? `${name} is thinking…` : 'Thinking…') : name);
 </script>
@@ -11,7 +13,7 @@
   <div class="orb">
     <span class="ring"></span><span class="ring two"></span>
     {#if state === 'responding'}
-      <div class="bars" aria-hidden="true">{#each [0, 1, 2, 3, 4] as i (i)}<i style:animation-delay={`${i * 0.12}s`}></i>{/each}</div>
+      <div class="bars" class:live aria-hidden="true">{#each [0, 1, 2, 3, 4] as i (i)}<i style:animation-delay={`${i * 0.12}s`} style:height={live ? `${24 + 96 * (levels?.[i] ?? 0)}px` : undefined}></i>{/each}</div>
     {:else}
       <span class="core"></span>
     {/if}
@@ -32,6 +34,7 @@
   .processing .ring { animation-duration: 2.6s; }
   .bars { display: flex; gap: 10px; align-items: center; height: 120px; }
   .bars i { width: 16px; height: 40px; border-radius: 8px; background: linear-gradient(color-mix(in srgb, var(--a), white 55%), var(--a2)); animation: talk 0.7s ease-in-out infinite alternate; }
+  .bars.live i { animation: none; transition: height 90ms linear; }
   .caption { font-size: 40px; font-weight: 600; letter-spacing: -0.5px; text-shadow: 0 2px 20px rgba(0, 0, 0, 0.4); }
   @keyframes breathe { 50% { transform: scale(1.08); } }
   @keyframes ripple { from { transform: scale(1); opacity: 0.8; } to { transform: scale(1.9); opacity: 0; } }
