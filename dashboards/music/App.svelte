@@ -53,7 +53,10 @@
         document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
     };
     addEventListener('pointerdown', refull, true);
-    (window as { haKioskLevels?: (l: number[]) => void }).haKioskLevels = (l) => (levels = l);
+    (window as { haKioskLevels?: (l: number[]) => void }).haKioskLevels = (l) => {
+      levels = l;
+      if (l.some((v) => v >= SPEECH)) lastSpeech = Date.now();
+    };
     const demo = new URLSearchParams(location.search).get('demo');
     if (demo !== null) {
       // ?demo, or ?demo=collapsed|rooms|search|idle|listening|processing|responding to preview one state.
@@ -85,6 +88,9 @@
   });
   // HA Kiosk sends the tablet's sound levels, in five voice bands, while something is playing on it.
   let levels = $state<number[]>();
+  // Below this the tablet's output is only noise: an idle audio stream never reads as true silence.
+  const SPEECH = 0.15;
+  let lastSpeech = $state(0);
   // HA calls a request done once the reply is sent, while the tablet is often still speaking it: keep showing the
   // reply for as long as the tablet is still making sound, shortly after a request.
   let runEndedAt = 0;
@@ -93,7 +99,7 @@
     if (assistState) wasRunning = true;
     else if (wasRunning) { wasRunning = false; runEndedAt = Date.now(); }
   });
-  const stillSpeaking = $derived(!assistState && now - runEndedAt < 60_000 && !!levels?.some((v) => v >= 0.02));
+  const stillSpeaking = $derived(!assistState && now - runEndedAt < 60_000 && now - lastSpeech < 1500);
   const overlayState = $derived(assistState ?? (stillSpeaking ? 'responding' : undefined));
   // When this voice request started listening, in HA's clock, so it compares with the agents' timestamps.
   let runStart = $state<string>();
