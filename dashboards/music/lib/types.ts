@@ -40,7 +40,9 @@ export interface FaceConfig {
   agent: string;
   /** A rest_command that returns a Simli session token; the API key and face stay in HA. */
   tokenAction: string;
-  /** The assist pipeline that assistant runs on, by name. Leave out for the preferred one. */
+  /** A sensor holding the URL of the satellite's latest reply audio (Ava's "Last Reply"). Without it the reply is read from pipeline debug, which needs an admin login. */
+  replySensor?: string;
+  /** The assist pipeline that assistant runs on, by name, for pipeline debug. Leave out for the preferred one. */
   pipeline?: string;
   /** The tablet's own voice output (Ava's media_player), muted while the face speaks so the reply isn't heard twice. */
   mute?: string;

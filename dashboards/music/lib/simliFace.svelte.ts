@@ -1,5 +1,5 @@
 import type { SimliClient } from 'simli-client';
-import { callForResponse, call, message } from '$shared/ha.svelte';
+import { callForResponse, call, entity, message } from '$shared/ha.svelte';
 import { chunks, latestRun, replyUrl, toPcm16, type PipelineEvent, type PipelineRun } from './face';
 import type { FaceConfig } from './types';
 
@@ -48,7 +48,7 @@ export class SimliFace {
       this.log(url ? `reply ${url.split('?')[0]}` : 'no reply found');
       if (url && gen === this.gen) await this.speak(url, gen);
     } catch (e) {
-      if (gen === this.gen) this.fail(e instanceof Error ? e.message : String(e));
+      if (gen === this.gen) this.fail(e instanceof Error ? e.message : typeof e === 'object' ? JSON.stringify(e) : String(e));
     }
   }
 
@@ -89,6 +89,15 @@ export class SimliFace {
   }
 
   private async findReply(since: number, gen: number): Promise<string | undefined> {
+    if (this.cfg.replySensor) {
+      // Ava's "Last Reply" sensor: set when HA names this run's reply audio, at or just after the run starts.
+      for (let tries = 0; tries < 900 && gen === this.gen; tries++) {
+        const e = entity(this.cfg.replySensor);
+        if (e?.state && e.state !== 'unknown' && e.state !== 'unavailable' && Date.parse(e.last_changed) >= since - 2000) return e.state;
+        await new Promise((r) => setTimeout(r, 200));
+      }
+      return undefined;
+    }
     this.pipelineId ??= await this.resolvePipeline();
     // HA keeps the run's events for debugging; the reply URL appears there at run start (streaming) or at tts-end.
     for (let tries = 0; tries < 600 && gen === this.gen; tries++) {
