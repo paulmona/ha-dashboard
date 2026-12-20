@@ -26,6 +26,7 @@ export class SimliFace {
     if (this.status !== 'off') return;
     const gen = ++this.gen;
     this.status = 'starting';
+    this.log(`starting for a request since ${new Date(since).toISOString()}`);
     try {
       this.mute(true);
       const [{ SimliClient, LogLevel }, token] = await Promise.all([
@@ -42,7 +43,9 @@ export class SimliFace {
       await client.start();
       if (gen !== this.gen) return;
       this.status = 'ready';
+      this.log('session up');
       const url = await this.findReply(since, gen);
+      this.log(url ? `reply ${url.split('?')[0]}` : 'no reply found');
       if (url && gen === this.gen) await this.speak(url, gen);
     } catch (e) {
       if (gen === this.gen) this.fail(e instanceof Error ? e.message : String(e));
@@ -56,7 +59,7 @@ export class SimliFace {
   }
 
   /** In case a previous page died with the tablet muted. */
-  restoreVoice() { this.muted = true; this.mute(false); }
+  restoreVoice() { this.muted = true; this.mute(false); this.log('loaded', 'warning'); }
 
   private teardown() {
     this.gen++;
@@ -67,8 +70,14 @@ export class SimliFace {
   }
 
   /** Stays 'failed' until the request ends, so it isn't retried in a loop; the orb shows instead. */
+  /** The tablet has no console: steps go to HA's log as debug (enable with logger.set_level), failures as warnings. */
+  private log(message: string, level: 'debug' | 'warning' = 'debug') {
+    console.info('Face:', message);
+    call('system_log', 'write', { message: `Face: ${message}`, level, logger: 'ha_dashboard.face' }).catch(() => {});
+  }
+
   private fail(why: string) {
-    console.error('Face:', why);
+    this.log(why, 'warning');
     this.teardown();
     this.status = 'failed';
   }
@@ -112,6 +121,7 @@ export class SimliFace {
     if (gen !== this.gen || !this.client) return;
     const parts = chunks(toPcm16(decoded.getChannelData(0)), CHUNK);
     this.status = 'speaking';
+    this.log(`speaking ${decoded.duration.toFixed(1)} s`);
     // Paced at real time with a small lead, so Simli's buffer never runs dry or floods.
     const lead = 3;
     for (let i = 0; i < parts.length; i++) {
