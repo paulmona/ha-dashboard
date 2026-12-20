@@ -4,10 +4,11 @@
   import type { MediaItem, Preset } from '../lib/types';
 
   let { collapsed, presets, playlists, playingUri, loadingPlaylists, hiddenCount = 0, onToggle, onSearch, onPreset, onPlaylist,
-    onArrange, onHide, onRestore }: {
+    onArrange, onHide, onRestore, faceOn = false, onFace }: {
     collapsed: boolean; presets: Preset[]; playlists: MediaItem[]; playingUri?: string; loadingPlaylists: boolean; hiddenCount?: number;
     onToggle: () => void; onSearch?: () => void; onPreset: (p: Preset) => void; onPlaylist: (p: MediaItem) => void;
     onArrange?: (uris: string[]) => void; onHide?: (uri: string) => void; onRestore?: () => void;
+    faceOn?: boolean; onFace?: () => void;
   } = $props();
 
   // Long press a playlist to arrange: drag to reorder, tap the minus to hide. Done (or folding the sidebar) ends it.
@@ -92,6 +93,7 @@
       <span>Playlists</span>
       {#if editing}
         <span class="edit-actions">
+          {#if onFace}<button type="button" class="chip" aria-pressed={faceOn} onclick={onFace}>Face {faceOn ? 'on' : 'off'}</button>{/if}
           {#if hiddenCount}<button type="button" class="chip" onclick={onRestore}>Unhide {hiddenCount}</button>{/if}
           <button type="button" class="chip done" onclick={() => (editing = false)}>Done</button>
         </span>

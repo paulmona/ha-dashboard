@@ -121,12 +121,20 @@
     else if (!assistState && voiceRun) { voiceRun = false; kiosk.sleep(); }
   });
   // Sunday's talking face (Simli), in place of the orb once it's up. See lib/simliFace.svelte.ts.
+  // Off by default (the orb); this tablet turns it on from the sidebar's arrange mode.
+  const FACE_KEY = 'music-face';
+  let faceOn = $state(localStorage.getItem(FACE_KEY) === '1');
+  function toggleFace() {
+    faceOn = !faceOn;
+    localStorage.setItem(FACE_KEY, faceOn ? '1' : '0');
+    if (!faceOn && face) { face.stop(); face = undefined; }
+  }
   let faceVideo = $state<HTMLVideoElement>();
   let faceAudio = $state<HTMLAudioElement>();
   let face = $state<SimliFace>();
   $effect(() => {
     const fc = cfg?.assist?.face;
-    if (fc && ha.connected && !face) { face = new SimliFace(fc, () => ha.hassUrl); face.restoreVoice(); }
+    if (fc && faceOn && ha.connected && !face) { face = new SimliFace(fc, () => ha.hassUrl); face.restoreVoice(); }
   });
   $effect(() => {
     if (!face || !faceVideo || !faceAudio) return;
@@ -197,7 +205,8 @@
       onToggle={toggleSidebar} onSearch={cfg.search ? () => (searching = true) : undefined} onPreset={preset} onPlaylist={pick}
       onArrange={(order) => saveLayout({ ...layout, order })}
       onHide={(uri) => saveLayout({ ...layout, hidden: [...layout.hidden, uri] })}
-      onRestore={() => saveLayout({ ...layout, hidden: [] })} />
+      onRestore={() => saveLayout({ ...layout, hidden: [] })}
+      onFace={cfg.assist?.face ? toggleFace : undefined} {faceOn} />
 
     <div class="stage">
       <NowPlaying {art} {title} artist={attrs.media_artist as string | undefined} album={attrs.media_album_name as string | undefined}
@@ -220,7 +229,7 @@
       <RoomSheet rooms={cfg.rooms} {active} busy={roomsBusy} onToggle={toggleRoom} onClose={() => (picking = false)} />
     {/if}
 
-    {#if cfg.assist?.face}
+    {#if cfg.assist?.face && faceOn}
       <FaceStage show={faceShown} caption={face?.status === 'ready' ? `${agent?.name ?? cfg.assist.face.agent} is thinking…` : (agent?.name ?? cfg.assist.face.agent)} color={agent?.color} bind:video={faceVideo} bind:audio={faceAudio} />
     {/if}
     {#if overlayState && !faceShown}<AssistOverlay state={overlayState} name={agent?.name ?? cfg.assist?.name ?? 'Assistant'} known={!!agent} color={agent?.color} {levels} />{/if}
