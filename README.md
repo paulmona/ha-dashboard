@@ -96,8 +96,23 @@ cp dashboards/music/public/config.example.json dashboards/music/public/config.js
 | `playlists` | Playlist URIs to show, in order. Empty shows all your Spotify playlists. |
 | `search` | A [SpotifyPlus](https://github.com/thlucas1/homeassistantcomponent_spotifyplus) `media_player`. Turns on Spotify search (artists, songs, albums, playlists); leave it out to hide search. |
 | `assist` | Optional: `{ "entity": "assist_satellite.<name>", "name": "Sunday" }`. A voice assistant running on the tablet (for example [Ava](https://github.com/brownard/Ava), which shows up in HA as an ESPHome voice satellite). While it listens, thinks or talks, an overlay says so; taps still reach the music controls underneath. Add `"agents": { "conversation.<id>": { "name": "Sunday", "color": "#7a5cff" } }` to name and colour whichever assistant answers; it is known from "Thinking…" on, because HA tells a non-admin login which conversation agent ran, not which wake word was heard. If the satellite reports its wake word (Ava's *Last Wake Word* sensor), set `"wakeWordSensor": "sensor.<name>_last_wake_word"` and a `"wakeWord"` phrase on each agent, and the overlay knows the assistant from "Listening…". |
+| `assist.face` | Optional: a talking face ([Simli](https://simli.com)) for one assistant, in place of the orb: `{ "agent": "Sunday", "tokenAction": "rest_command.simli_token", "pipeline": "Sunday", "mute": "media_player.<satellite>_media_player" }`. When that assistant is called, the dashboard opens a Simli session while it thinks, fetches its spoken reply from HA and plays it through the face, lip-synced; the satellite's own speaker is muted for that reply so it isn't heard twice. The Simli key and face stay in HA, in a `rest_command` that returns a session token (see below). The tablet must be signed in as an HA admin, because HA only shows a request's reply audio in pipeline debug. If the face can't start, the orb shows as before. |
 | `sidebarTimeout` | Optional. Seconds without a touch before the open sidebar folds itself away, for example `60`. Leave out to keep it open until closed. |
 | `maxVolume` | Top of the slider, 0 to 1. Keeps a guest from maxing out the speakers. |
+
+For `assist.face`, add the token action to `configuration.yaml` and the key to `secrets.yaml` (`simli_api_key: <key>`), then reload REST commands:
+
+```yaml
+rest_command:
+  simli_token:
+    url: https://api.simli.ai/compose/token
+    method: POST
+    headers:
+      x-simli-api-key: !secret simli_api_key
+    content_type: application/json
+    payload: '{"faceId": "<face id>", "maxSessionLength": 300, "maxIdleTime": 90, "handleSilence": true}'
+    timeout: 15
+```
 
 `DASH=music npm run dev` to try it; add `?demo` (or `?demo=collapsed`, `rooms`, `search`, `idle`, `listening`, `processing`, `responding`) to see the layout with made-up music and no HA. The screenshot above is `?demo`. Deploy with `npm run deploy -- music`, then open `/local/music/index.html`.
 
