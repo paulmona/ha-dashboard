@@ -1,0 +1,144 @@
+import type { SimliClient } from 'simli-client';
+import { callForResponse, call, entity, message } from '$shared/ha.svelte';
+import { chunks, latestRun, replyUrl, toPcm16, type PipelineEvent, type PipelineRun } from './face';
+import type { FaceConfig } from './types';
+
+/** 16 kHz PCM16: 200 ms per chunk. */
+const CHUNK = 6400;
+const CHUNK_MS = 200;
+
+/**
+ * Sunday's talking face for one voice request. Simli's session starts while she listens or thinks; her reply audio
+ * is fetched from HA and streamed to Simli, which plays it back in sync with the face. The tablet's own voice
+ * output is muted meanwhile, so she isn't heard twice.
+ */
+export class SimliFace {
+  status = $state<'off' | 'starting' | 'ready' | 'speaking' | 'done' | 'failed'>('off');
+  private client?: SimliClient;
+  private gen = 0;
+  private pipelineId?: string;
+  private muted = false;
+
+  constructor(private cfg: FaceConfig, private hassUrl: () => string) {}
+
+  /** Opens the session. `since` is when the request started (ms), to find its pipeline run. */
+  async start(video: HTMLVideoElement, audio: HTMLAudioElement, since: number) {
+    if (this.status !== 'off') return;
+    const gen = ++this.gen;
+    this.status = 'starting';
+    this.log(`starting for a request since ${new Date(since).toISOString()}`);
+    try {
+      this.mute(true);
+      const [{ SimliClient, LogLevel }, token] = await Promise.all([
+        import('simli-client'),
+        callForResponse<{ status: number; content: { session_token?: string } }>('rest_command', this.cfg.tokenAction.replace(/^rest_command\./, '')),
+      ]);
+      if (gen !== this.gen) return;
+      if (!token.content?.session_token) throw new Error(`Simli token: HTTP ${token.status}`);
+      const client = new SimliClient(token.content.session_token, video, audio, null, LogLevel.ERROR);
+      client.on('error', (e) => this.fail(`Simli: ${e}`));
+      // Simli ended it (idle or length limit): finished, not restarted within this request.
+      client.on('stop', () => { if (this.client === client) { this.teardown(); this.status = 'done'; } });
+      this.client = client;
+      await client.start();
+      if (gen !== this.gen) return;
+      this.status = 'ready';
+      this.log('session up');
+      const url = await this.findReply(since, gen);
+      this.log(url ? `reply ${url.split('?')[0]}` : 'no reply found');
+      if (url && gen === this.gen) await this.speak(url, gen);
+    } catch (e) {
+      if (gen === this.gen) this.fail(e instanceof Error ? e.message : typeof e === 'object' ? JSON.stringify(e) : String(e));
+    }
+  }
+
+  /** Ends the session and gives the tablet its voice back. */
+  stop() {
+    this.teardown();
+    this.status = 'off';
+  }
+
+  /** In case a previous page died with the tablet muted. */
+  restoreVoice() { this.muted = true; this.mute(false); this.log('loaded', 'warning'); }
+
+  private teardown() {
+    this.gen++;
+    const client = this.client;
+    this.client = undefined;
+    this.mute(false);
+    if (client) void client.stop().catch(() => {});
+  }
+
+  /** Stays 'failed' until the request ends, so it isn't retried in a loop; the orb shows instead. */
+  /** The tablet has no console: steps go to HA's log as debug (enable with logger.set_level), failures as warnings. */
+  private log(message: string, level: 'debug' | 'warning' = 'debug') {
+    console.info('Face:', message);
+    call('system_log', 'write', { message: `Face: ${message}`, level, logger: 'ha_dashboard.face' }).catch(() => {});
+  }
+
+  private fail(why: string) {
+    this.log(why, 'warning');
+    this.teardown();
+    this.status = 'failed';
+  }
+
+  private mute(on: boolean) {
+    if (!this.cfg.mute || this.muted === on) return;
+    this.muted = on;
+    call('media_player', 'volume_mute', { is_volume_muted: on }, { entity_id: this.cfg.mute }).catch((e) => console.error('Face mute:', e));
+  }
+
+  private async findReply(since: number, gen: number): Promise<string | undefined> {
+    if (this.cfg.replySensor) {
+      // Ava's "Last Reply" sensor: set when HA names this run's reply audio, at or just after the run starts.
+      for (let tries = 0; tries < 900 && gen === this.gen; tries++) {
+        const e = entity(this.cfg.replySensor);
+        if (e?.state && e.state !== 'unknown' && e.state !== 'unavailable' && Date.parse(e.last_changed) >= since - 2000) return e.state;
+        await new Promise((r) => setTimeout(r, 200));
+      }
+      return undefined;
+    }
+    this.pipelineId ??= await this.resolvePipeline();
+    // HA keeps the run's events for debugging; the reply URL appears there at run start (streaming) or at tts-end.
+    for (let tries = 0; tries < 600 && gen === this.gen; tries++) {
+      const { pipeline_runs } = await message<{ pipeline_runs: PipelineRun[] }>({ type: 'assist_pipeline/pipeline_debug/list', pipeline_id: this.pipelineId });
+      const run = latestRun(pipeline_runs, since - 2000);
+      if (run) {
+        const { events } = await message<{ events: PipelineEvent[] }>({ type: 'assist_pipeline/pipeline_debug/get', pipeline_id: this.pipelineId, pipeline_run_id: run.pipeline_run_id });
+        const url = replyUrl(events);
+        if (url) return url;
+      }
+      await new Promise((r) => setTimeout(r, 300));
+    }
+    return undefined;
+  }
+
+  private async resolvePipeline(): Promise<string> {
+    const { pipelines, preferred_pipeline } = await message<{ pipelines: { id: string; name: string }[]; preferred_pipeline: string }>({ type: 'assist_pipeline/pipeline/list' });
+    const p = this.cfg.pipeline ? pipelines.find((x) => x.name === this.cfg.pipeline) : undefined;
+    if (this.cfg.pipeline && !p) throw new Error(`No assist pipeline named ${this.cfg.pipeline}`);
+    return p?.id ?? preferred_pipeline;
+  }
+
+  private async speak(url: string, gen: number) {
+    // Same origin as HA: an absolute URL from HA may name its internal http address, which an https page can't fetch.
+    const { pathname, search } = new URL(url, location.origin);
+    const res = await fetch(new URL(pathname + search, this.hassUrl() || location.origin));
+    if (!res.ok) throw new Error(`Reply audio: HTTP ${res.status}`);
+    // Decoding in a 16 kHz context resamples to Simli's rate.
+    const decoded = await new OfflineAudioContext(1, 1, 16000).decodeAudioData(await res.arrayBuffer());
+    if (gen !== this.gen || !this.client) return;
+    const parts = chunks(toPcm16(decoded.getChannelData(0)), CHUNK);
+    this.status = 'speaking';
+    this.log(`speaking ${decoded.duration.toFixed(1)} s`);
+    // Paced at real time with a small lead, so Simli's buffer never runs dry or floods.
+    const lead = 3;
+    for (let i = 0; i < parts.length; i++) {
+      if (gen !== this.gen || !this.client) return;
+      this.client.sendAudioData(parts[i]);
+      if (i >= lead) await new Promise((r) => setTimeout(r, CHUNK_MS));
+    }
+    await new Promise((r) => setTimeout(r, lead * CHUNK_MS + 800));
+    if (gen === this.gen) this.status = 'done';
+  }
+}

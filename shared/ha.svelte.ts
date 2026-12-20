@@ -79,6 +79,12 @@ export async function callForResponse<T>(domain: string, name: string, data?: ob
   return r.response;
 }
 
+/** A raw websocket command, such as assist_pipeline/pipeline/list. */
+export function message<T>(msg: { type: string; [key: string]: unknown }): Promise<T> {
+  if (!conn) return Promise.reject(new Error('Not connected'));
+  return conn.sendMessagePromise<T>(msg);
+}
+
 /** Fills the entity map without connecting, for ?demo previews of a dashboard's layout. */
 export function preview(e: HassEntities): void {
   entities = e;

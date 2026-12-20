@@ -7,6 +7,8 @@
   import RoomSheet from './components/RoomSheet.svelte';
   import SearchPanel from './components/SearchPanel.svelte';
   import AssistOverlay from './components/AssistOverlay.svelte';
+  import FaceStage from './components/FaceStage.svelte';
+  import { SimliFace } from './lib/simliFace.svelte';
   import { loadConfig } from './lib/config';
   import { demoConfig, demoEntities, demoPlaylists } from './lib/demo';
   import { arrangePlaylists, pickPlaylists, position, type PlaylistLayout } from './lib/media';
@@ -118,6 +120,37 @@
     if (assistState === 'listening' && !voiceRun) { voiceRun = true; kiosk.wake(); }
     else if (!assistState && voiceRun) { voiceRun = false; kiosk.sleep(); }
   });
+  // Sunday's talking face (Simli), in place of the orb once it's up. See lib/simliFace.svelte.ts.
+  // Off by default (the orb); this tablet turns it on from the sidebar's arrange mode.
+  const FACE_KEY = 'music-face';
+  let faceOn = $state(localStorage.getItem(FACE_KEY) === '1');
+  function toggleFace() {
+    faceOn = !faceOn;
+    localStorage.setItem(FACE_KEY, faceOn ? '1' : '0');
+    if (!faceOn && face) { face.stop(); face = undefined; }
+  }
+  let faceVideo = $state<HTMLVideoElement>();
+  let faceAudio = $state<HTMLAudioElement>();
+  let face = $state<SimliFace>();
+  $effect(() => {
+    const fc = cfg?.assist?.face;
+    if (fc && faceOn && ha.connected && !face) { face = new SimliFace(fc, () => ha.hassUrl); face.restoreVoice(); }
+  });
+  $effect(() => {
+    if (!face || !faceVideo || !faceAudio) return;
+    const s = face.status;
+    const wanted = !!assistState && !!agent && agent.name === cfg?.assist?.face?.agent;
+    if (wanted && s === 'off' && runStart) void face.start(faceVideo, faceAudio, Date.parse(runStart));
+    else if ((!assistState && (s === 'done' || s === 'failed')) || (assistState === 'listening' && s === 'done')) face.stop();
+  });
+  // The request ended without a reply to show (an error, or nothing said): don't keep the session open.
+  $effect(() => {
+    if (!face || assistState || (face.status !== 'starting' && face.status !== 'ready')) return;
+    const f = face;
+    const t = setTimeout(() => { if (f.status === 'starting' || f.status === 'ready') f.stop(); }, 8000);
+    return () => clearTimeout(t);
+  });
+  const faceShown = $derived(!!face && (face.status === 'ready' || face.status === 'speaking' || face.status === 'done'));
   const p = $derived(entity(leader));
   const attrs = $derived((p?.attributes ?? {}) as Record<string, unknown>);
   const playing = $derived(p?.state === 'playing');
@@ -172,7 +205,8 @@
       onToggle={toggleSidebar} onSearch={cfg.search ? () => (searching = true) : undefined} onPreset={preset} onPlaylist={pick}
       onArrange={(order) => saveLayout({ ...layout, order })}
       onHide={(uri) => saveLayout({ ...layout, hidden: [...layout.hidden, uri] })}
-      onRestore={() => saveLayout({ ...layout, hidden: [] })} />
+      onRestore={() => saveLayout({ ...layout, hidden: [] })}
+      onFace={cfg.assist?.face ? toggleFace : undefined} {faceOn} />
 
     <div class="stage">
       <NowPlaying {art} {title} artist={attrs.media_artist as string | undefined} album={attrs.media_album_name as string | undefined}
@@ -195,7 +229,10 @@
       <RoomSheet rooms={cfg.rooms} {active} busy={roomsBusy} onToggle={toggleRoom} onClose={() => (picking = false)} />
     {/if}
 
-    {#if overlayState}<AssistOverlay state={overlayState} name={agent?.name ?? cfg.assist?.name ?? 'Assistant'} known={!!agent} color={agent?.color} {levels} />{/if}
+    {#if cfg.assist?.face && faceOn}
+      <FaceStage show={faceShown} caption={face?.status === 'ready' ? `${agent?.name ?? cfg.assist.face.agent} is thinking…` : (agent?.name ?? cfg.assist.face.agent)} color={agent?.color} bind:video={faceVideo} bind:audio={faceAudio} />
+    {/if}
+    {#if overlayState && !faceShown}<AssistOverlay state={overlayState} name={agent?.name ?? cfg.assist?.name ?? 'Assistant'} known={!!agent} color={agent?.color} {levels} />{/if}
 
     {#if toast}<div class="toast" role="status">{toast}</div>{/if}
     {#if !ha.connected}<div class="offline">Reconnecting to Home Assistant…</div>{/if}
