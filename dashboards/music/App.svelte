@@ -150,6 +150,13 @@
     const t = setTimeout(() => { if (f.status === 'starting' || f.status === 'ready') f.stop(); }, 8000);
     return () => clearTimeout(t);
   });
+  // Follows the satellite, not the face: the session comes up while Paul is still talking.
+  const faceCaption = $derived.by(() => {
+    const name = agent?.name ?? cfg?.assist?.face?.agent ?? '';
+    if (face?.status === 'speaking' || face?.status === 'done') return name;
+    if (overlayState === 'listening') return `${name} is listening…`;
+    return `${name} is thinking…`;
+  });
   const faceShown = $derived(!!face && (face.status === 'ready' || face.status === 'speaking' || face.status === 'done'));
   const p = $derived(entity(leader));
   const attrs = $derived((p?.attributes ?? {}) as Record<string, unknown>);
@@ -230,7 +237,7 @@
     {/if}
 
     {#if cfg.assist?.face && faceOn}
-      <FaceStage show={faceShown} caption={face?.status === 'ready' ? `${agent?.name ?? cfg.assist.face.agent} is thinking…` : (agent?.name ?? cfg.assist.face.agent)} color={agent?.color} bind:video={faceVideo} bind:audio={faceAudio} />
+      <FaceStage show={faceShown} caption={faceCaption} color={agent?.color} bind:video={faceVideo} bind:audio={faceAudio} />
     {/if}
     {#if overlayState && !faceShown}<AssistOverlay state={overlayState} name={agent?.name ?? cfg.assist?.name ?? 'Assistant'} known={!!agent} color={agent?.color} {levels} />{/if}
 
