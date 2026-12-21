@@ -1,4 +1,5 @@
 // ?demo shows the layout with made-up music and no Home Assistant, for screenshots and tweaking styles.
+import type { QueueItem } from './music';
 import type { HassEntities } from 'home-assistant-js-websocket';
 import type { MediaItem, MusicConfig } from './types';
 
@@ -37,6 +38,12 @@ export const demoEntities = (idle = false, assist = ''): HassEntities => ({
     last_changed: '', last_updated: '',
     attributes: { media_title: 'Everybody Wants to Rule the World', media_artist: 'Tears for Fears', media_album_name: 'Songs from the Big Chair',
       entity_picture: art('#ff7e5f', '#2b5876'), volume_level: 0.22, shuffle: true, group_members: ['media_player.lr', 'media_player.bath'],
-      media_position: 95, media_duration: 251, media_position_updated_at: new Date().toISOString() },
+      media_content_id: 'demo:3', queue_position: 3, media_position: 95, media_duration: 251, media_position_updated_at: new Date().toISOString() },
   },
 });
+
+export const demoQueue: QueueItem[] = [
+  ['Shout', 'Tears for Fears'], ['Head over Heels', 'Tears for Fears'], ['Everybody Wants to Rule the World', 'Tears for Fears'],
+  ['Don\'t You (Forget About Me)', 'Simple Minds'], ['Take On Me', 'a-ha'], ['Just Like Heaven', 'The Cure'],
+  ['Once in a Lifetime', 'Talking Heads'], ['Enjoy the Silence', 'Depeche Mode'], ['Blue Monday', 'New Order'], ['Tainted Love', 'Soft Cell'],
+].map(([title, artist], i) => ({ title, artist, id: `demo:${i + 1}` }));

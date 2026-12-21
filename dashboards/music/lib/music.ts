@@ -57,3 +57,16 @@ export async function startPreset(p: Preset, rooms: Room[], maxVolume: number): 
 
 export const transport = (player: string, action: 'media_play_pause' | 'media_next_track' | 'media_previous_track') =>
   call('media_player', action, undefined, { entity_id: player });
+
+export interface QueueItem { title: string; artist?: string; album?: string; id: string }
+
+/** The speaker's own queue (what a playlist loaded onto it), in queue order. */
+export async function queue(player: string): Promise<QueueItem[]> {
+  const r = await callForResponse<Record<string, { media_title?: string; media_artist?: string; media_album_name?: string; media_content_id: string }[]>>(
+    'sonos', 'get_queue', undefined, { entity_id: player });
+  return (r[player] ?? []).map((q) => ({ title: q.media_title ?? 'Unknown', artist: q.media_artist, album: q.media_album_name, id: q.media_content_id }));
+}
+
+/** Jumps to a song in the queue; `index` counts from 0. */
+export const playQueue = (player: string, index: number) =>
+  call('sonos', 'play_queue', { queue_position: index }, { entity_id: player });
