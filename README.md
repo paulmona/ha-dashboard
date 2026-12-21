@@ -114,7 +114,7 @@ rest_command:
     timeout: 15
 ```
 
-`DASH=music npm run dev` to try it; add `?demo` (or `?demo=collapsed`, `rooms`, `search`, `idle`, `listening`, `processing`, `responding`) to see the layout with made-up music and no HA. The screenshot above is `?demo`. Deploy with `npm run deploy -- music`, then open `/local/music/index.html`.
+`DASH=music npm run dev` to try it; add `?demo` (or `?demo=collapsed`, `rooms`, `search`, `queue`, `idle`, `listening`, `processing`, `responding`) to see the layout with made-up music and no HA. The screenshot above is `?demo`. Deploy with `npm run deploy -- music`, then open `/local/music/index.html`.
 
 Long-press a playlist to arrange the sidebar: drag to reorder, tap the minus to hide one (a playlist that's always running, say). Each tablet remembers its own arrangement; playlists it hasn't seen yet go at the end.
 

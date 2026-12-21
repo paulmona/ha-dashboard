@@ -6,14 +6,15 @@
   import VolumeBar from './components/VolumeBar.svelte';
   import RoomSheet from './components/RoomSheet.svelte';
   import SearchPanel from './components/SearchPanel.svelte';
+  import QueuePanel from './components/QueuePanel.svelte';
   import AssistOverlay from './components/AssistOverlay.svelte';
   import FaceStage from './components/FaceStage.svelte';
   import { SimliFace } from './lib/simliFace.svelte';
   import { loadConfig } from './lib/config';
-  import { demoConfig, demoEntities, demoPlaylists } from './lib/demo';
+  import { demoConfig, demoEntities, demoPlaylists, demoQueue } from './lib/demo';
   import { arrangePlaylists, pickPlaylists, position, type PlaylistLayout } from './lib/media';
   import { answeringAgent } from './lib/assist';
-  import { members, play, search, setRooms, setShuffle, setVolume, spotifyPlaylists, startPreset, transport } from './lib/music';
+  import { members, play, playQueue, queue, search, setRooms, setShuffle, setVolume, spotifyPlaylists, startPreset, transport } from './lib/music';
   import type { MediaItem, MusicConfig, Preset, Room } from './lib/types';
 
   const COLLAPSE_KEY = 'music-sidebar-collapsed';
@@ -25,6 +26,8 @@
   let collapsed = $state(localStorage.getItem(COLLAPSE_KEY) === '1');
   let picking = $state(false);
   let searching = $state(false);
+  let queueOpen = $state(false);
+  let isDemo = false;
   let roomsBusy = $state(false);
   let playlists = $state<MediaItem[]>([]);
   // This tablet's own playlist order and hidden ones, arranged by long-pressing the sidebar.
@@ -61,9 +64,9 @@
     };
     const demo = new URLSearchParams(location.search).get('demo');
     if (demo !== null) {
-      // ?demo, or ?demo=collapsed|rooms|search|idle|listening|processing|responding to preview one state.
+      // ?demo, or ?demo=collapsed|rooms|search|queue|idle|listening|processing|responding to preview one state.
       cfg = demoConfig; preview(demoEntities(demo === 'idle', demo)); playlists = demoPlaylists; loadingPlaylists = false;
-      collapsed = demo === 'collapsed'; picking = demo === 'rooms'; searching = demo === 'search';
+      collapsed = demo === 'collapsed'; picking = demo === 'rooms'; searching = demo === 'search'; queueOpen = demo === 'queue'; isDemo = true;
       return () => { clearInterval(tick); removeEventListener('resize', fit); removeEventListener('pointerdown', refull, true); };
     }
     loadConfig()
@@ -209,7 +212,7 @@
     <div class="message glass"><h1>Setup needed</h1><p>{error}</p></div>
   {:else if cfg}
     <Sidebar {collapsed} presets={cfg.presets} playlists={shownPlaylists} {loadingPlaylists} {hiddenCount} playingUri={playing ? lastPicked : undefined}
-      onToggle={toggleSidebar} onSearch={cfg.search ? () => (searching = true) : undefined} onPreset={preset} onPlaylist={pick}
+      onToggle={toggleSidebar} onSearch={cfg.search ? () => { queueOpen = false; searching = true; } : undefined} onPreset={preset} onPlaylist={pick}
       onArrange={(order) => saveLayout({ ...layout, order })}
       onHide={(uri) => saveLayout({ ...layout, hidden: [...layout.hidden, uri] })}
       onRestore={() => saveLayout({ ...layout, hidden: [] })}
@@ -220,11 +223,16 @@
         {playing} progress={title ? position(attrs, p?.state ?? '', now) : null} {roomsLabel}
         shuffle={attrs.shuffle === true}
         onShuffle={() => setShuffle(leader, attrs.shuffle !== true).catch(attempt("Couldn't change shuffle"))}
+        onQueue={() => { searching = false; queueOpen = true; }}
         onRooms={() => (picking = true)}
         onPlayPause={() => transport(leader, 'media_play_pause').catch(attempt("Couldn't reach the speaker"))}
         onNext={() => transport(leader, 'media_next_track').catch(attempt("Couldn't skip"))}
         onPrev={() => transport(leader, 'media_previous_track').catch(attempt("Couldn't go back"))} />
 
+      {#if queueOpen}
+        <QueuePanel load={() => (isDemo ? Promise.resolve(demoQueue) : queue(leader))} current={{ id: attrs.media_content_id as string | undefined, position: attrs.queue_position as number | undefined }}
+          onPlay={(i) => playQueue(leader, i).catch(attempt("Couldn't play that song"))} onClose={() => (queueOpen = false)} />
+      {/if}
       {#if searching && cfg.search}
         <SearchPanel run={(q) => search(cfg!.search!, q)} onPick={pick} onClose={() => (searching = false)} />
       {/if}
