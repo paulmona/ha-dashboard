@@ -132,12 +132,25 @@
     localStorage.setItem(FACE_KEY, faceOn ? '1' : '0');
     if (!faceOn && face) { face.stop(); face = undefined; }
   }
+  // Which Simli face, when the config offers several: each tablet keeps its own pick, used from the next request.
+  const FACE_ID_KEY = 'music-face-id';
+  let faceId = $state(localStorage.getItem(FACE_ID_KEY) ?? undefined);
+  const faces = $derived(cfg?.assist?.face?.faces ?? []);
+  const pickedFace = $derived(faces.find((f) => f.id === faceId) ?? faces[0]);
+  function nextFace() {
+    const i = faces.indexOf(pickedFace!);
+    faceId = faces[(i + 1) % faces.length].id;
+    localStorage.setItem(FACE_ID_KEY, faceId);
+  }
   let faceVideo = $state<HTMLVideoElement>();
   let faceAudio = $state<HTMLAudioElement>();
   let face = $state<SimliFace>();
   $effect(() => {
     const fc = cfg?.assist?.face;
-    if (fc && faceOn && ha.connected && !face) { face = new SimliFace(fc, () => ha.hassUrl); face.restoreVoice(); }
+    if (fc && faceOn && ha.connected && !face) {
+      face = new SimliFace(fc, () => ha.hassUrl, () => pickedFace?.id);
+      face.restoreVoice();
+    }
   });
   $effect(() => {
     if (!face || !faceVideo || !faceAudio) return;
@@ -216,7 +229,8 @@
       onArrange={(order) => saveLayout({ ...layout, order })}
       onHide={(uri) => saveLayout({ ...layout, hidden: [...layout.hidden, uri] })}
       onRestore={() => saveLayout({ ...layout, hidden: [] })}
-      onFace={cfg.assist?.face ? toggleFace : undefined} {faceOn} />
+      onFace={cfg.assist?.face ? toggleFace : undefined} {faceOn}
+      faceName={faces.length > 1 ? pickedFace?.name : undefined} onFaceNext={nextFace} />
 
     <div class="stage">
       <NowPlaying {art} {title} artist={attrs.media_artist as string | undefined} album={attrs.media_album_name as string | undefined}

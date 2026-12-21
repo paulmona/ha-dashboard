@@ -19,7 +19,8 @@ export class SimliFace {
   private pipelineId?: string;
   private muted = false;
 
-  constructor(private cfg: FaceConfig, private hassUrl: () => string) {}
+  /** `faceId` is the Simli face picked on this tablet; undefined leaves it to the token action. */
+  constructor(private cfg: FaceConfig, private hassUrl: () => string, private faceId: () => string | undefined = () => undefined) {}
 
   /** Opens the session. `since` is when the request started (ms), to find its pipeline run. */
   async start(video: HTMLVideoElement, audio: HTMLAudioElement, since: number) {
@@ -29,9 +30,11 @@ export class SimliFace {
     this.log(`starting for a request since ${new Date(since).toISOString()}`);
     try {
       this.mute(true);
+      const faceId = this.faceId();
       const [{ SimliClient, LogLevel }, token] = await Promise.all([
         import('simli-client'),
-        callForResponse<{ status: number; content: { session_token?: string } }>('rest_command', this.cfg.tokenAction.replace(/^rest_command\./, '')),
+        callForResponse<{ status: number; content: { session_token?: string } }>('rest_command', this.cfg.tokenAction.replace(/^rest_command\./, ''),
+          faceId ? { face_id: faceId } : undefined),
       ]);
       if (gen !== this.gen) return;
       if (!token.content?.session_token) throw new Error(`Simli token: HTTP ${token.status}`);
