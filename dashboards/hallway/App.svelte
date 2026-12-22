@@ -5,6 +5,7 @@
   import Tile from './components/Tile.svelte';
   import AlertBanner from './components/AlertBanner.svelte';
   import GuestCard from './components/GuestCard.svelte';
+  import AlarmKeypad from './components/AlarmKeypad.svelte';
   import { loadConfig } from './lib/config';
   import { connect, entity, ha, num, preview } from '$shared/ha.svelte';
   import { demoConfig, demoEntities } from './lib/demo';
@@ -58,6 +59,9 @@
   });
 
   const alerts = $derived(cfg ? computeAlerts(ha.entities, cfg, now.getTime()) : []);
+  // The keypad takes over the screen during the entry delay, and stays up while the alarm sounds.
+  const alarm = $derived(entity(cfg?.alarm));
+  const showKeypad = $derived(alarm?.state === 'pending' || alarm?.state === 'triggered');
   const guestTile = $derived(cfg?.tileGroups.flat().find((t) => t.showsGuestCard));
   const guestOn = $derived(!!guestTile && entity(guestTile.entity)?.state === 'on');
 
@@ -116,6 +120,8 @@
         {#each group as tile (tile.entity)}<Tile {tile} />{/each}
       {/each}
     </nav>
+
+    {#if showKeypad && alarm}<AlarmKeypad panel={alarm} />{/if}
 
     {#if !ha.connected}<div class="offline">Reconnecting to Home Assistant…</div>{/if}
   {/if}

@@ -49,4 +49,6 @@ export interface DashboardConfig {
   thresholds: Thresholds;
   tileGroups: TileConfig[][];
   guest?: { title: string; ssid: string; qrImage: string };
+  /** An alarm panel (Alarmo, for example). A disarm keypad covers the screen while it is pending or triggered. */
+  alarm?: string;
 }

@@ -21,6 +21,7 @@ export const demoConfig: DashboardConfig = {
     radar: 'camera.radar', sun: 'sun.sun',
   },
   thresholds: { heatFeelsLike: 28, coldFeelsLike: -10, windGust: 40, aqhiAlert: 4, lightningMinutes: 30 },
+  alarm: 'alarm_control_panel.house',
   tileGroups: [
     [
       { kind: 'cover', entity: 'cover.garage_door', name: 'Garage door', icon: 'garage' },
@@ -45,5 +46,12 @@ const states: Record<string, [string, Record<string, unknown>?]> = {
   'lock.front_door': ['locked'], 'input_boolean.guest_mode': ['off'],
 };
 
-export const demoEntities = (): HassEntities => Object.fromEntries(Object.entries(states).map(([id, [state, attributes = {}]]) =>
-  [id, { entity_id: id, state, attributes, context: { id: '', parent_id: null, user_id: null }, last_changed: '', last_updated: '' }]));
+// ?alarm=pending or ?alarm=triggered shows the disarm keypad.
+const alarm = new URLSearchParams(location.search).get('alarm') ?? 'disarmed';
+states['alarm_control_panel.house'] = [alarm, { delay: 30 }];
+
+export const demoEntities = (): HassEntities => {
+  const since = new Date().toISOString();
+  return Object.fromEntries(Object.entries(states).map(([id, [state, attributes = {}]]) =>
+    [id, { entity_id: id, state, attributes, context: { id: '', parent_id: null, user_id: null }, last_changed: since, last_updated: since }]));
+};
