@@ -50,8 +50,22 @@ export interface FaceConfig {
   mute?: string;
 }
 
+export interface AlarmFaceConfig {
+  /** An alarm panel (Alarmo, for example). While it is pending (the entry delay), a face says `message`. */
+  entity: string;
+  /** The Simli face to use, by id. Shown whether or not this tablet has the voice face turned on. */
+  face: string;
+  /** The caption under the face. */
+  caption: string;
+  message: string;
+  /** The TTS entity that voices the message. */
+  tts: string;
+}
+
 export interface MusicConfig {
   title: string;
+  /** Needs `assist.face` for its token action. */
+  alarm?: AlarmFaceConfig;
   hassUrl?: string;
   /** The first room is the one this tablet is in and always plays; the others can be added. */
   rooms: Room[];

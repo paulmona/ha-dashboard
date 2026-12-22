@@ -30,29 +30,47 @@ export class SimliFace {
     this.log(`starting for a request since ${new Date(since).toISOString()}`);
     try {
       this.mute(true);
-      const faceId = this.faceId();
-      const [{ SimliClient, LogLevel }, token] = await Promise.all([
-        import('simli-client'),
-        callForResponse<{ status: number; content: { session_token?: string } }>('rest_command', this.cfg.tokenAction.replace(/^rest_command\./, ''),
-          faceId ? { face_id: faceId } : undefined),
-      ]);
+      await this.open(video, audio, this.faceId(), gen);
       if (gen !== this.gen) return;
-      if (!token.content?.session_token) throw new Error(`Simli token: HTTP ${token.status}`);
-      const client = new SimliClient(token.content.session_token, video, audio, null, LogLevel.ERROR);
-      client.on('error', (e) => this.fail(`Simli: ${e}`));
-      // Simli ended it (idle or length limit): finished, not restarted within this request.
-      client.on('stop', () => { if (this.client === client) { this.teardown(); this.status = 'done'; } });
-      this.client = client;
-      await client.start();
-      if (gen !== this.gen) return;
-      this.status = 'ready';
-      this.log('session up');
       const url = await this.findReply(since, gen);
       this.log(url ? `reply ${url.split('?')[0]}` : 'no reply found');
       if (url && gen === this.gen) await this.speak(url, gen);
     } catch (e) {
       if (gen === this.gen) this.fail(e instanceof Error ? e.message : typeof e === 'object' ? JSON.stringify(e) : String(e));
     }
+  }
+
+  /** Not a voice request: `faceId` says the audio at `url` (the alarm warning, for example). The tablet's voice isn't involved, so nothing is muted. */
+  async say(video: HTMLVideoElement, audio: HTMLAudioElement, faceId: string | undefined, url: Promise<string>) {
+    if (this.status !== 'off') return;
+    const gen = ++this.gen;
+    this.status = 'starting';
+    this.log('starting to say a message');
+    try {
+      const [u] = await Promise.all([url, this.open(video, audio, faceId, gen)]);
+      if (gen === this.gen) await this.speak(u, gen);
+    } catch (e) {
+      if (gen === this.gen) this.fail(e instanceof Error ? e.message : typeof e === 'object' ? JSON.stringify(e) : String(e));
+    }
+  }
+
+  private async open(video: HTMLVideoElement, audio: HTMLAudioElement, faceId: string | undefined, gen: number) {
+    const [{ SimliClient, LogLevel }, token] = await Promise.all([
+      import('simli-client'),
+      callForResponse<{ status: number; content: { session_token?: string } }>('rest_command', this.cfg.tokenAction.replace(/^rest_command\./, ''),
+        faceId ? { face_id: faceId } : undefined),
+    ]);
+    if (gen !== this.gen) return;
+    if (!token.content?.session_token) throw new Error(`Simli token: HTTP ${token.status}`);
+    const client = new SimliClient(token.content.session_token, video, audio, null, LogLevel.ERROR);
+    client.on('error', (e) => this.fail(`Simli: ${e}`));
+    // Simli ended it (idle or length limit): finished, not restarted within this request.
+    client.on('stop', () => { if (this.client === client) { this.teardown(); this.status = 'done'; } });
+    this.client = client;
+    await client.start();
+    if (gen !== this.gen) return;
+    this.status = 'ready';
+    this.log('session up');
   }
 
   /** Ends the session and gives the tablet its voice back. */

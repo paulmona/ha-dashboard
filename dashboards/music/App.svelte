@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { connect, entity, ha, preview } from '$shared/ha.svelte';
+  import { connect, entity, ha, message, preview } from '$shared/ha.svelte';
   import Sidebar from './components/Sidebar.svelte';
   import NowPlaying from './components/NowPlaying.svelte';
   import VolumeBar from './components/VolumeBar.svelte';
@@ -208,6 +208,26 @@
   });
   $effect(() => { const st = face?.status; if (st && st !== 'off') trace.mark(`face ${st}`); });
   const faceShown = $derived(!!face && (face.status === 'ready' || face.status === 'speaking' || face.status === 'done'));
+  // The alarm's entry delay: a face pops up and says a PIN is needed, whatever this tablet's face setting.
+  const alarmPending = $derived(!!cfg?.alarm && entity(cfg.alarm.entity)?.state === 'pending');
+  let alarmVideo = $state<HTMLVideoElement>();
+  let alarmAudio = $state<HTMLAudioElement>();
+  let alarmFace = $state<SimliFace>();
+  $effect(() => {
+    const a = cfg?.alarm, fc = cfg?.assist?.face;
+    if (!a || !fc || !alarmVideo || !alarmAudio) return;
+    if (alarmPending && !alarmFace) {
+      kiosk?.wake();
+      const f = new SimliFace(fc, () => ha.hassUrl);
+      alarmFace = f;
+      const url = message<{ url: string }>({ type: 'media_source/resolve_media',
+        media_content_id: `media-source://tts/${a.tts}?message=${encodeURIComponent(a.message)}` }).then((r) => r.url);
+      void f.say(alarmVideo, alarmAudio, a.face, url);
+    } else if (!alarmPending && alarmFace) {
+      alarmFace.stop();
+      alarmFace = undefined;
+    }
+  });
   const p = $derived(entity(leader));
   const attrs = $derived((p?.attributes ?? {}) as Record<string, unknown>);
   const playing = $derived(p?.state === 'playing');
@@ -298,6 +318,9 @@
 
     {#if cfg.assist?.face && faceOn}
       <FaceStage show={faceShown} caption={faceCaption} color={agent?.color} bind:video={faceVideo} bind:audio={faceAudio} />
+    {/if}
+    {#if cfg.alarm && cfg.assist?.face}
+      <FaceStage show={!!alarmFace} caption={cfg.alarm.caption} color="#d23c2c" bind:video={alarmVideo} bind:audio={alarmAudio} />
     {/if}
     {#if overlayState && !faceShown}<AssistOverlay state={overlayState} name={agent?.name ?? cfg.assist?.name ?? 'Assistant'} known={!!agent} color={agent?.color} {levels} />{/if}
 

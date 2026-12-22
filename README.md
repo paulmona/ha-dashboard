@@ -119,6 +119,8 @@ rest_command:
 
 The `face_id` default is the face used when the dashboard doesn't send one (no `faces` in its config).
 
+**Alarm warning.** With `"alarm": { "entity": "alarm_control_panel.house", "face": "<Simli face id>", "tts": "tts.elevenlabs_text_to_speech", "message": "…", "caption": "…" }`, that face pops up while the alarm is pending (the entry delay) and says the message, whether or not the tablet has the voice face turned on. It uses `assist.face.tokenAction`, and in HA Kiosk it wakes the screen.
+
 `DASH=music npm run dev` to try it; add `?demo` (or `?demo=collapsed`, `rooms`, `search`, `queue`, `trace`, `idle`, `listening`, `processing`, `responding`) to see the layout with made-up music and no HA. The screenshot above is `?demo`. Deploy with `npm run deploy -- music`, then open `/local/music/index.html`.
 
 Long-press a playlist to arrange the sidebar: drag to reorder, tap the minus to hide one (a playlist that's always running, say). Each tablet remembers its own arrangement; playlists it hasn't seen yet go at the end.
