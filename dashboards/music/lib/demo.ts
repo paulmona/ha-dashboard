@@ -1,5 +1,6 @@
 // ?demo shows the layout with made-up music and no Home Assistant, for screenshots and tweaking styles.
 import type { QueueItem } from './music';
+import { buildTurn, type TraceTurn } from './trace';
 import type { HassEntities } from 'home-assistant-js-websocket';
 import type { MediaItem, MusicConfig } from './types';
 
@@ -47,3 +48,18 @@ export const demoQueue: QueueItem[] = [
   ['Don\'t You (Forget About Me)', 'Simple Minds'], ['Take On Me', 'a-ha'], ['Just Like Heaven', 'The Cure'],
   ['Once in a Lifetime', 'Talking Heads'], ['Enjoy the Silence', 'Depeche Mode'], ['Blue Monday', 'New Order'], ['Tainted Love', 'Soft Cell'],
 ].map(([title, artist], i) => ({ title, artist, id: `demo:${i + 1}` }));
+
+// ?demo=trace: two made-up voice requests, one where the screen said thinking while Paul was still talking.
+const demoTurn = (id: string, ago: number, agent: string, stages: [string, number][], marks: [string, number][]): TraceTurn => {
+  const t0 = Date.now() - ago;
+  return buildTurn(id, stages.map(([type, ms]) => ({ type, timestamp: new Date(t0 + ms).toISOString() })),
+    marks.map(([name, ms]) => ({ name, local: t0 + ms, ha: name.startsWith('sound') ? undefined : t0 + ms })), agent);
+};
+export const demoTraces: TraceTurn[] = [
+  demoTurn('demo-2', 60_000, 'Sunday',
+    [['run-start', 0], ['stt-start', 40], ['stt-vad-start', 350], ['stt-vad-end', 4200], ['stt-end', 4450], ['intent-start', 4460], ['intent-end', 7900], ['tts-start', 7910], ['tts-end', 8600], ['run-end', 8610]],
+    [['listening', 30], ['thinking', 2900], ['face ready', 3600], ['speaking', 8620], ['face speaking', 9100], ['sound starts', 9150], ['sound ends', 13500], ['satellite idle', 8650], ['overlay closed', 13800]]),
+  demoTurn('demo-1', 600_000, 'Home Assistant',
+    [['run-start', 0], ['stt-start', 30], ['stt-vad-start', 300], ['stt-vad-end', 1900], ['stt-end', 2100], ['intent-start', 2110], ['intent-end', 2400], ['tts-start', 2410], ['tts-end', 2900], ['run-end', 2910]],
+    [['listening', 20], ['thinking', 2120], ['speaking', 2920], ['satellite idle', 2950], ['overlay closed', 5200]]),
+];

@@ -4,13 +4,15 @@
   import type { MediaItem, Preset } from '../lib/types';
 
   let { collapsed, presets, playlists, playingUri, loadingPlaylists, hiddenCount = 0, onToggle, onSearch, onPreset, onPlaylist,
-    onArrange, onHide, onRestore, faceOn = false, onFace, faceName, onFaceNext }: {
+    onArrange, onHide, onRestore, faceOn = false, onFace, faceName, onFaceNext, onTrace }: {
     collapsed: boolean; presets: Preset[]; playlists: MediaItem[]; playingUri?: string; loadingPlaylists: boolean; hiddenCount?: number;
     onToggle: () => void; onSearch?: () => void; onPreset: (p: Preset) => void; onPlaylist: (p: MediaItem) => void;
     onArrange?: (uris: string[]) => void; onHide?: (uri: string) => void; onRestore?: () => void;
     faceOn?: boolean; onFace?: () => void;
     /** The face picked on this tablet, when there are several; tapping cycles to the next. */
     faceName?: string; onFaceNext?: () => void;
+    /** Opens the voice request timing panel. */
+    onTrace?: () => void;
   } = $props();
 
   // Long press a playlist to arrange: drag to reorder, tap the minus to hide. Done (or folding the sidebar) ends it.
@@ -97,6 +99,7 @@
         <span class="edit-actions">
           {#if onFace}<button type="button" class="chip" aria-pressed={faceOn} onclick={onFace}>Face {faceOn ? 'on' : 'off'}</button>{/if}
           {#if onFace && faceOn && faceName}<button type="button" class="chip" onclick={onFaceNext}>{faceName}</button>{/if}
+          {#if onTrace}<button type="button" class="chip" onclick={onTrace}>Timing</button>{/if}
           {#if hiddenCount}<button type="button" class="chip" onclick={onRestore}>Unhide {hiddenCount}</button>{/if}
           <button type="button" class="chip done" onclick={() => (editing = false)}>Done</button>
         </span>
@@ -159,8 +162,8 @@
   .playlist.playing { background: rgba(255, 255, 255, 0.16); }
   .plname { font-size: 19px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .playlists li { position: relative; }
-  .listhead { display: flex; align-items: center; justify-content: space-between; min-height: 40px; }
-  .edit-actions { display: flex; gap: 8px; }
+  .listhead { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; min-height: 40px; }
+  .edit-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
   .chip { border: 0; border-radius: 999px; padding: 8px 14px; white-space: nowrap; font-size: 16px; font-weight: 700; cursor: pointer;
     background: rgba(255, 255, 255, 0.14); color: #fff; text-transform: none; letter-spacing: 0; }
   .chip.done { background: #fff; color: #10161f; }
