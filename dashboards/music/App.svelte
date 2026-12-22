@@ -9,9 +9,11 @@
   import QueuePanel from './components/QueuePanel.svelte';
   import AssistOverlay from './components/AssistOverlay.svelte';
   import FaceStage from './components/FaceStage.svelte';
+  import TracePanel from './components/TracePanel.svelte';
+  import { AssistTrace } from './lib/assistTrace.svelte';
   import { SimliFace } from './lib/simliFace.svelte';
   import { loadConfig } from './lib/config';
-  import { demoConfig, demoEntities, demoPlaylists, demoQueue } from './lib/demo';
+  import { demoConfig, demoEntities, demoPlaylists, demoQueue, demoTraces } from './lib/demo';
   import { arrangePlaylists, pickPlaylists, position, type PlaylistLayout } from './lib/media';
   import { answeringAgent } from './lib/assist';
   import { members, play, playQueue, queue, search, setRooms, setShuffle, setVolume, spotifyPlaylists, startPreset, transport } from './lib/music';
@@ -27,6 +29,8 @@
   let picking = $state(false);
   let searching = $state(false);
   let queueOpen = $state(false);
+  let traceOpen = $state(false);
+  const trace = new AssistTrace();
   let isDemo = false;
   let roomsBusy = $state(false);
   let playlists = $state<MediaItem[]>([]);
@@ -60,11 +64,15 @@
     addEventListener('pointerdown', refull, true);
     (window as { haKioskLevels?: (l: number[]) => void }).haKioskLevels = (l) => {
       levels = l;
-      if (l.some((v) => v >= SPEECH)) lastSpeech = Date.now();
+      if (l.some((v) => v >= SPEECH)) {
+        if (trace.recording && lastSpeech < requestStarted) trace.mark('sound starts');
+        lastSpeech = Date.now();
+      }
     };
     const demo = new URLSearchParams(location.search).get('demo');
     if (demo !== null) {
-      // ?demo, or ?demo=collapsed|rooms|search|queue|idle|listening|processing|responding to preview one state.
+      // ?demo, or ?demo=collapsed|rooms|search|queue|trace|idle|listening|processing|responding to preview one state.
+      if (demo === 'trace') { trace.turns = demoTraces; traceOpen = true; }
       cfg = demoConfig; preview(demoEntities(demo === 'idle', demo)); playlists = demoPlaylists; loadingPlaylists = false;
       collapsed = demo === 'collapsed'; picking = demo === 'rooms'; searching = demo === 'search'; queueOpen = demo === 'queue'; isDemo = true;
       return () => { clearInterval(tick); removeEventListener('resize', fit); removeEventListener('pointerdown', refull, true); };
@@ -114,6 +122,31 @@
     else if (!runStart) runStart = sat?.last_changed;
   });
   const agent = $derived(answeringAgent(ha.entities, cfg?.assist, runStart));
+  // Voice timing (arrange mode, Timing): what the screen showed, on HA's clock where HA says when, merged with
+  // HA's pipeline run once the request ends. See lib/assistTrace.svelte.ts.
+  let requestStarted = 0;
+  let shown: string | undefined;
+  let satWas: string | undefined;
+  $effect(() => {
+    const sat = entity(cfg?.assist?.entity);
+    const satAt = sat ? Date.parse(sat.last_changed) : undefined;
+    const screen = overlayState === 'listening' ? 'listening' : overlayState === 'processing' ? 'thinking' : overlayState === 'responding' ? 'speaking' : undefined;
+    // HA finished while the tablet is still talking: the screen keeps showing the reply.
+    if (satWas && !assistState) trace.mark('satellite idle', satAt);
+    satWas = assistState;
+    if (screen === shown) return;
+    // Only a change the satellite made carries HA's time for it; the screen's own "still speaking" doesn't.
+    const fromSat = overlayState === assistState ? satAt : undefined;
+    if (screen === 'listening' && !trace.recording) { requestStarted = Date.now(); trace.begin(fromSat); }
+    else if (screen) trace.mark(screen, fromSat);
+    else if (shown) {
+      if (lastSpeech > requestStarted) trace.mark('sound ends', undefined, lastSpeech);
+      trace.mark('overlay closed');
+      void trace.end();
+    }
+    shown = screen;
+  });
+  $effect(() => { trace.setAgent(agent?.name); });
   // Inside HA Kiosk (tools/ha-kiosk), wake the screen when the assistant starts listening and let it sleep once the
   // reply is done. Announcements and timers don't start with listening, so they don't wake it.
   const kiosk = (window as { HaKiosk?: { wake(): void; sleep(): void } }).HaKiosk;
@@ -173,6 +206,7 @@
     if (overlayState === 'listening') return `${name} is listening…`;
     return `${name} is thinking…`;
   });
+  $effect(() => { const st = face?.status; if (st && st !== 'off') trace.mark(`face ${st}`); });
   const faceShown = $derived(!!face && (face.status === 'ready' || face.status === 'speaking' || face.status === 'done'));
   const p = $derived(entity(leader));
   const attrs = $derived((p?.attributes ?? {}) as Record<string, unknown>);
@@ -225,19 +259,20 @@
     <div class="message glass"><h1>Setup needed</h1><p>{error}</p></div>
   {:else if cfg}
     <Sidebar {collapsed} presets={cfg.presets} playlists={shownPlaylists} {loadingPlaylists} {hiddenCount} playingUri={playing ? lastPicked : undefined}
-      onToggle={toggleSidebar} onSearch={cfg.search ? () => { queueOpen = false; searching = true; } : undefined} onPreset={preset} onPlaylist={pick}
+      onToggle={toggleSidebar} onSearch={cfg.search ? () => { queueOpen = false; traceOpen = false; searching = true; } : undefined} onPreset={preset} onPlaylist={pick}
       onArrange={(order) => saveLayout({ ...layout, order })}
       onHide={(uri) => saveLayout({ ...layout, hidden: [...layout.hidden, uri] })}
       onRestore={() => saveLayout({ ...layout, hidden: [] })}
       onFace={cfg.assist?.face ? toggleFace : undefined} {faceOn}
-      faceName={faces.length > 1 ? pickedFace?.name : undefined} onFaceNext={nextFace} />
+      faceName={faces.length > 1 ? pickedFace?.name : undefined} onFaceNext={nextFace}
+      onTrace={cfg.assist ? () => { searching = false; queueOpen = false; traceOpen = true; } : undefined} />
 
     <div class="stage">
       <NowPlaying {art} {title} artist={attrs.media_artist as string | undefined} album={attrs.media_album_name as string | undefined}
         {playing} progress={title ? position(attrs, p?.state ?? '', now) : null} {roomsLabel}
         shuffle={attrs.shuffle === true}
         onShuffle={() => setShuffle(leader, attrs.shuffle !== true).catch(attempt("Couldn't change shuffle"))}
-        onQueue={() => { searching = false; queueOpen = true; }}
+        onQueue={() => { searching = false; traceOpen = false; queueOpen = true; }}
         onRooms={() => (picking = true)}
         onPlayPause={() => transport(leader, 'media_play_pause').catch(attempt("Couldn't reach the speaker"))}
         onNext={() => transport(leader, 'media_next_track').catch(attempt("Couldn't skip"))}
@@ -246,6 +281,9 @@
       {#if queueOpen}
         <QueuePanel load={() => (isDemo ? Promise.resolve(demoQueue) : queue(leader))} current={{ id: attrs.media_content_id as string | undefined, position: attrs.queue_position as number | undefined }}
           onPlay={(i) => playQueue(leader, i).catch(attempt("Couldn't play that song"))} onClose={() => (queueOpen = false)} />
+      {/if}
+      {#if traceOpen}
+        <TracePanel turns={trace.turns} onClear={() => trace.clear()} onClose={() => (traceOpen = false)} />
       {/if}
       {#if searching && cfg.search}
         <SearchPanel run={(q) => search(cfg!.search!, q)} onPick={pick} onClose={() => (searching = false)} />
