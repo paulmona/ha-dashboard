@@ -16,6 +16,7 @@ Tablet dashboards for Home Assistant that look like purpose-built products, not 
 - **A few controls that matter**, as large touch targets. Opening a garage door or unlocking a door needs a press and hold, so a brush of the screen does nothing.
 - **Alerts only when they matter**: weather warnings, lightning nearby, poor air quality.
 - **Guest mode** shows a Wi-Fi QR code for visitors.
+- **Alarm keypad.** Set `"alarm": "alarm_control_panel.house"` (an Alarmo panel, for example) and a disarm keypad covers the screen during the entry delay, with a countdown, and stays up while the alarm sounds. Alarmo checks the code, so the tablet's non-admin user is fine. Preview with `?demo&alarm=pending`.
 - **Light.** About 30 KB of JavaScript, animation capped at 30 fps, built for a budget Android tablet.
 
 Built with Svelte 5 and [home-assistant-js-websocket](https://github.com/home-assistant/home-assistant-js-websocket). It is served by Home Assistant itself from `/local`, so there is no extra server.
