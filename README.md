@@ -57,6 +57,8 @@ Create a dedicated, non-admin HA user for the tablet (for example `hallway`) and
 
    and run `npm run deploy -- hallway`. It lands in `/config/www/hallway`. Open `http://<your HA>/local/hallway/index.html` on the tablet.
 
+   To serve a dashboard from a folder named after where it hangs, map it in `.env`: `HA_FOLDERS=music:living-room` (comma-separated `dashboard:folder` pairs). Both `deploy` and `publish:cdn` then use `/config/www/living-room` and `ha/living-room/`.
+
    **No SSH?** `npm run publish:cdn` pushes the build to this repo's `deploy` branch and writes `ha/<dashboard>/`: an `index.html` that loads the app from jsDelivr, and a `build.json` naming the bundle for that commit. Copy the files in `ha/hallway/` into `/config/www/hallway/` with any file editor. Later builds only change `build.json`, which is read uncached, so tablets pick up a new build on reload even though HA caches `/local/` files for a month. Set `CDN_REPO=<you>/<fork>` to publish from your own fork.
 
 4. **Kiosk.** [HA Kiosk](tools/ha-kiosk) (in this repo) or [Fully Kiosk Browser](https://www.fully-kiosk.com/) both work. With Fully Kiosk, point its start URL at the page above, and use its Home Assistant integration to turn the screen on from a presence or motion sensor.

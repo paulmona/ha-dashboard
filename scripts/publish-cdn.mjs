@@ -4,10 +4,11 @@
 // folder, which suits setups that can write text files to HA but cannot copy
 // binaries.
 //
-//   npm run publish:cdn  ->  ha/<dashboard>/build.json, index.html, config.json (and manifest.webmanifest),
-//   to copy into /config/www/<dashboard>/. After the first copy, a new build only needs build.json.
+//   npm run publish:cdn  ->  ha/<folder>/build.json, index.html, config.json (and manifest.webmanifest),
+//   to copy into /config/www/<folder>/ (the dashboard's name, or its HA_FOLDERS mapping). After the first copy, a new build only needs build.json.
 import { execSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { haFolder } from './env.mjs';
 
 const REPO = process.env.CDN_REPO ?? 'paulmona/ha-dashboard';
 const sh = (cmd, opts = {}) => execSync(cmd, { stdio: ['ignore', 'pipe', 'inherit'], ...opts }).toString().trim();
@@ -47,13 +48,15 @@ for (const d of dashes) {
       var s = document.createElement('script'); s.type = 'module'; s.crossOrigin = ''; s.src = b.js; document.head.appendChild(s);
     }).catch(function (e) { window.__bootError && window.__bootError('Could not read build.json: ' + e); });
   </script>`;
-  mkdirSync(`ha/${d}`, { recursive: true });
-  writeFileSync(`ha/${d}/index.html`, built.replace(js[0], loader).replace(css[0], ''));
-  writeFileSync(`ha/${d}/build.json`, JSON.stringify({ js: base + js[1], css: base + css[1] }, null, 2) + '\n');
-  if (existsSync(`dashboards/${d}/public/config.json`)) cpSync(`dashboards/${d}/public/config.json`, `ha/${d}/config.json`);
+  const out = `ha/${haFolder(d)}`;
+  mkdirSync(out, { recursive: true });
+  writeFileSync(`${out}/index.html`, built.replace(js[0], loader).replace(css[0], ''));
+  writeFileSync(`${out}/build.json`, JSON.stringify({ js: base + js[1], css: base + css[1] }, null, 2) + '\n');
+  if (existsSync(`dashboards/${d}/public/config.json`)) cpSync(`dashboards/${d}/public/config.json`, `${out}/config.json`);
   // A web app manifest has to come from HA's own origin; its icons can stay on the CDN.
   if (existsSync(`dist/${d}/manifest.webmanifest`)) {
-    writeFileSync(`ha/${d}/manifest.webmanifest`, readFileSync(`dist/${d}/manifest.webmanifest`, 'utf8').replace(/"\.\/(icon-[^"]+)"/g, `"${base}$1"`));
+    writeFileSync(`${out}/manifest.webmanifest`, readFileSync(`dist/${d}/manifest.webmanifest`, 'utf8').replace(/"\.\/(icon-[^"]+)"/g, `"${base}$1"`));
   }
 }
-console.log(`deploy@${sha}\nCopy ha/<dashboard>/build.json (and, if changed, index.html, config.json, manifest.webmanifest) to /config/www/<dashboard>/`);
+console.log(`deploy@${sha}`);
+for (const d of dashes) console.log(`Copy ha/${haFolder(d)}/build.json (and, if changed, index.html, config.json, manifest.webmanifest) to /config/www/${haFolder(d)}/`);
