@@ -12,6 +12,11 @@ const HOLD_WAIT = 30_000;
 const HOLD_TAIL = 6000;
 /** Room echo and the last of the video call's buffer, after Simli says the face is silent (ms). */
 const SETTLE = 400;
+/** How long the face may still be connecting once the satellite is replying, before the tablet's own voice does it (ms). */
+const START_GRACE = 500;
+/** How often its sound is checked while the face talks (ms), and how many bad checks in a row mean it isn't coming. */
+const SOUND_CHECK = 250;
+const SOUND_TRIES = 4;
 const MIC_FLAG = 'music-face-mic-held';
 
 /**
@@ -28,6 +33,7 @@ export class SimliFace {
   private muted = false;
   private silent = true;
   private mic: MicHold;
+  private sound?: HTMLAudioElement;
 
   /** `faceId` is the Simli face picked on this tablet; undefined leaves it to the token action. */
   constructor(private cfg: FaceConfig, private hassUrl: () => string, private faceId: () => string | undefined = () => undefined) {
@@ -44,7 +50,27 @@ export class SimliFace {
 
   /** The satellite started its own copy of the reply: from here until the face is done, it mustn't listen. */
   replying() {
-    if (this.status === 'starting' || this.status === 'ready') this.mic.hold(HOLD_WAIT);
+    if (this.status !== 'starting' && this.status !== 'ready') return;
+    this.mic.hold(HOLD_WAIT);
+    if (this.status === 'starting') {
+      const gen = this.gen;
+      setTimeout(() => { if (gen === this.gen && this.status === 'starting') this.fail('not up in time, leaving it to the tablet\'s voice'); }, START_GRACE);
+    }
+  }
+
+  /** Android can stop the page's sound (another app takes over the speaker) while the picture goes on. Starts it again; if that doesn't take, the tablet's own copy of the reply is unmuted. */
+  private watchSound(gen: number) {
+    let bad = 0;
+    const timer = setInterval(() => {
+      const a = this.sound;
+      if (gen !== this.gen || this.status !== 'speaking' || !a) return clearInterval(timer);
+      if (!a.paused && !a.muted && a.volume > 0) { bad = 0; return; }
+      if (++bad === 1) this.log(`sound stopped (paused ${a.paused}, muted ${a.muted}, volume ${a.volume}), starting it again`, 'warning');
+      if (bad < SOUND_TRIES) { void a.play().catch((e) => this.log(`can't play: ${e}`, 'warning')); return; }
+      clearInterval(timer);
+      this.log('no sound, the tablet\'s voice takes over', 'warning');
+      this.mute(false);
+    }, SOUND_CHECK);
   }
 
   /** Opens the session. `since` is when the request started (ms), to find its pipeline run. */
@@ -96,6 +122,7 @@ export class SimliFace {
     client.on('speaking', () => { this.silent = false; });
     client.on('silent', () => { this.silent = true; });
     this.client = client;
+    this.sound = audio;
     await client.start();
     if (gen !== this.gen) return;
     this.status = 'ready';
@@ -182,6 +209,7 @@ export class SimliFace {
     const parts = chunks(toPcm16(decoded.getChannelData(0)), CHUNK);
     this.status = 'speaking';
     if (holdMic) this.mic.hold(decoded.duration * 1000 + HOLD_TAIL + 3000);
+    this.watchSound(gen);
     this.log(`speaking ${decoded.duration.toFixed(1)} s`);
     // Paced at real time with a small lead, so Simli's buffer never runs dry or floods.
     const lead = 3;
