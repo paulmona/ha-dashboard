@@ -192,6 +192,7 @@
     if (wanted && s === 'off' && runStart) void face.start(faceVideo, faceAudio, Date.parse(runStart));
     else if ((!assistState && (s === 'done' || s === 'failed')) || (assistState === 'listening' && s === 'done')) face.stop();
   });
+  $effect(() => { if (face && assistState === 'responding') face.replying(); });
   // The request ended without a reply to show (an error, or nothing said): don't keep the session open.
   $effect(() => {
     if (!face || assistState || (face.status !== 'starting' && face.status !== 'ready')) return;

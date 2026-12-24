@@ -48,6 +48,8 @@ export interface FaceConfig {
   pipeline?: string;
   /** The tablet's own voice output (Ava's media_player), muted while the face speaks so the reply isn't heard twice. */
   mute?: string;
+  /** The switch that mutes the tablet's microphone (Ava's "Mute Microphone"): on until the face stops talking, so the assistant doesn't hear its own reply. */
+  micMute?: string;
 }
 
 export interface AlarmFaceConfig {

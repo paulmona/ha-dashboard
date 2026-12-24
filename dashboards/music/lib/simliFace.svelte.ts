@@ -1,16 +1,29 @@
 import type { SimliClient } from 'simli-client';
 import { callForResponse, call, entity, message } from '$shared/ha.svelte';
 import { chunks, latestRun, replyUrl, toPcm16, type PipelineEvent, type PipelineRun } from './face';
+import { MicHold } from './micHold';
 import type { FaceConfig } from './types';
 
 /** 16 kHz PCM16: 200 ms per chunk. */
 const CHUNK = 6400;
 const CHUNK_MS = 200;
+/** Longest the mic stays muted waiting for the reply to start, and after it should have ended (ms). */
+const HOLD_WAIT = 30_000;
+const HOLD_TAIL = 6000;
+/** Room echo and the last of the video call's buffer, after Simli says the face is silent (ms). */
+const SETTLE = 400;
+/** How long the face may still be connecting once the satellite is replying, before the tablet's own voice does it (ms). */
+const START_GRACE = 500;
+/** How often its sound is checked while the face talks (ms), and how many bad checks in a row mean it isn't coming. */
+const SOUND_CHECK = 250;
+const SOUND_TRIES = 4;
+const MIC_FLAG = 'music-face-mic-held';
 
 /**
  * Sunday's talking face for one voice request. Simli's session starts while she listens or thinks; her reply audio
  * is fetched from HA and streamed to Simli, which plays it back in sync with the face. The tablet's own voice
- * output is muted meanwhile, so she isn't heard twice.
+ * output is muted meanwhile, so she isn't heard twice, and its microphone until the face is done, so she doesn't
+ * hear herself.
  */
 export class SimliFace {
   status = $state<'off' | 'starting' | 'ready' | 'speaking' | 'done' | 'failed'>('off');
@@ -18,9 +31,47 @@ export class SimliFace {
   private gen = 0;
   private pipelineId?: string;
   private muted = false;
+  private silent = true;
+  private mic: MicHold;
+  private sound?: HTMLAudioElement;
 
   /** `faceId` is the Simli face picked on this tablet; undefined leaves it to the token action. */
-  constructor(private cfg: FaceConfig, private hassUrl: () => string, private faceId: () => string | undefined = () => undefined) {}
+  constructor(private cfg: FaceConfig, private hassUrl: () => string, private faceId: () => string | undefined = () => undefined) {
+    const id = cfg.micMute;
+    this.mic = new MicHold({
+      isMuted: () => ({ on: true, off: false } as Record<string, boolean>)[(id && entity(id)?.state) || ''],
+      setMuted: (on) => call('switch', on ? 'turn_on' : 'turn_off', {}, { entity_id: id! }),
+      flag: {
+        get: () => !!id && localStorage.getItem(MIC_FLAG) === '1',
+        set: (on) => (on ? localStorage.setItem(MIC_FLAG, '1') : localStorage.removeItem(MIC_FLAG)),
+      },
+    });
+  }
+
+  /** The satellite started its own copy of the reply: from here until the face is done, it mustn't listen. */
+  replying() {
+    if (this.status !== 'starting' && this.status !== 'ready') return;
+    this.mic.hold(HOLD_WAIT);
+    if (this.status === 'starting') {
+      const gen = this.gen;
+      setTimeout(() => { if (gen === this.gen && this.status === 'starting') this.fail('not up in time, leaving it to the tablet\'s voice'); }, START_GRACE);
+    }
+  }
+
+  /** Android can stop the page's sound (another app takes over the speaker) while the picture goes on. Starts it again; if that doesn't take, the tablet's own copy of the reply is unmuted. */
+  private watchSound(gen: number) {
+    let bad = 0;
+    const timer = setInterval(() => {
+      const a = this.sound;
+      if (gen !== this.gen || this.status !== 'speaking' || !a) return clearInterval(timer);
+      if (!a.paused && !a.muted && a.volume > 0) { bad = 0; return; }
+      if (++bad === 1) this.log(`sound stopped (paused ${a.paused}, muted ${a.muted}, volume ${a.volume}), starting it again`, 'warning');
+      if (bad < SOUND_TRIES) { void a.play().catch((e) => this.log(`can't play: ${e}`, 'warning')); return; }
+      clearInterval(timer);
+      this.log('no sound, the tablet\'s voice takes over', 'warning');
+      this.mute(false);
+    }, SOUND_CHECK);
+  }
 
   /** Opens the session. `since` is when the request started (ms), to find its pipeline run. */
   async start(video: HTMLVideoElement, audio: HTMLAudioElement, since: number) {
@@ -34,7 +85,9 @@ export class SimliFace {
       if (gen !== this.gen) return;
       const url = await this.findReply(since, gen);
       this.log(url ? `reply ${url.split('?')[0]}` : 'no reply found');
-      if (url && gen === this.gen) await this.speak(url, gen);
+      if (gen !== this.gen) return;
+      if (url) await this.speak(url, gen, true);
+      else this.mic.release();
     } catch (e) {
       if (gen === this.gen) this.fail(e instanceof Error ? e.message : typeof e === 'object' ? JSON.stringify(e) : String(e));
     }
@@ -66,7 +119,10 @@ export class SimliFace {
     client.on('error', (e) => this.fail(`Simli: ${e}`));
     // Simli ended it (idle or length limit): finished, not restarted within this request.
     client.on('stop', () => { if (this.client === client) { this.teardown(); this.status = 'done'; } });
+    client.on('speaking', () => { this.silent = false; });
+    client.on('silent', () => { this.silent = true; });
     this.client = client;
+    this.sound = audio;
     await client.start();
     if (gen !== this.gen) return;
     this.status = 'ready';
@@ -80,13 +136,14 @@ export class SimliFace {
   }
 
   /** In case a previous page died with the tablet muted. */
-  restoreVoice() { this.muted = true; this.mute(false); this.log('loaded', 'warning'); }
+  restoreVoice() { this.muted = true; this.mute(false); this.mic.recover(); this.log('loaded', 'warning'); }
 
   private teardown() {
     this.gen++;
     const client = this.client;
     this.client = undefined;
     this.mute(false);
+    this.mic.release();
     if (client) void client.stop().catch(() => {});
   }
 
@@ -141,7 +198,7 @@ export class SimliFace {
     return p?.id ?? preferred_pipeline;
   }
 
-  private async speak(url: string, gen: number) {
+  private async speak(url: string, gen: number, holdMic = false) {
     // Same origin as HA: an absolute URL from HA may name its internal http address, which an https page can't fetch.
     const { pathname, search } = new URL(url, location.origin);
     const res = await fetch(new URL(pathname + search, this.hassUrl() || location.origin));
@@ -151,6 +208,8 @@ export class SimliFace {
     if (gen !== this.gen || !this.client) return;
     const parts = chunks(toPcm16(decoded.getChannelData(0)), CHUNK);
     this.status = 'speaking';
+    if (holdMic) this.mic.hold(decoded.duration * 1000 + HOLD_TAIL + 3000);
+    this.watchSound(gen);
     this.log(`speaking ${decoded.duration.toFixed(1)} s`);
     // Paced at real time with a small lead, so Simli's buffer never runs dry or floods.
     const lead = 3;
@@ -160,6 +219,11 @@ export class SimliFace {
       if (i >= lead) await new Promise((r) => setTimeout(r, CHUNK_MS));
     }
     await new Promise((r) => setTimeout(r, lead * CHUNK_MS + 800));
-    if (gen === this.gen) this.status = 'done';
+    // The face runs behind what was sent: wait until Simli says it has stopped talking.
+    for (let waited = 0; !this.silent && waited < HOLD_TAIL && gen === this.gen; waited += 100) await new Promise((r) => setTimeout(r, 100));
+    await new Promise((r) => setTimeout(r, SETTLE));
+    if (gen !== this.gen) return;
+    this.mic.release();
+    this.status = 'done';
   }
 }
