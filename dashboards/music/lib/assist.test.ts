@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { HassEntities } from 'home-assistant-js-websocket';
-import { answeringAgent } from './assist';
+import { answeringAgent, isRequest } from './assist';
 
 const ent = (id: string, state: string) => ({ [id]: { entity_id: id, state, attributes: {}, context: { id: '', parent_id: null, user_id: null }, last_changed: '', last_updated: '' } });
 const agents = { 'conversation.claude': { name: 'Sunday', wakeWord: 'Hey Sunday' }, 'conversation.home_assistant': { name: 'Home Assistant', wakeWord: 'Okay Computer' } };
@@ -28,5 +28,20 @@ describe('answeringAgent', () => {
   it('falls back to the agents when no wake word started the request', () => {
     const e: HassEntities = { ...ent('sensor.last_wake_word', ''), ...ent('conversation.claude', '2026-12-14T00:00:03Z') };
     expect(answeringAgent(e, withSensor, since)?.name).toBe('Sunday');
+  });
+});
+
+describe('isRequest', () => {
+  const run = (...states: Parameters<typeof isRequest>[1][]) => states.reduce<boolean[]>((seen, s) => [...seen, isRequest(seen[seen.length - 1] ?? false, s)], []);
+
+  it('stays true from listening through the reply', () => {
+    expect(run('listening', 'processing', 'responding', undefined)).toEqual([true, true, true, false]);
+  });
+  it('is false for an announcement, then true once the satellite listens for the answer', () => {
+    expect(run('responding', undefined, 'listening', 'processing', 'responding')).toEqual([false, false, true, true, true]);
+    expect(run('responding', 'listening')).toEqual([false, true]);
+  });
+  it('does not carry over from an earlier request', () => {
+    expect(run('listening', 'responding', undefined, 'responding')).toEqual([true, true, false, false]);
   });
 });
