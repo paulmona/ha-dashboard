@@ -32,7 +32,7 @@ describe('answeringAgent', () => {
 });
 
 describe('isRequest', () => {
-  const run = (...states: Parameters<typeof isRequest>[1][]) => states.reduce<boolean[]>((seen, s) => [...seen, isRequest(seen.at(-1) ?? false, s)], []);
+  const run = (...states: Parameters<typeof isRequest>[1][]) => states.reduce<boolean[]>((seen, s) => [...seen, isRequest(seen[seen.length - 1] ?? false, s)], []);
 
   it('stays true from listening through the reply', () => {
     expect(run('listening', 'processing', 'responding', undefined)).toEqual([true, true, true, false]);
