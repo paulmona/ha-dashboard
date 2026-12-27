@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import { connect, entity, ha, message, preview } from '$shared/ha.svelte';
   import Sidebar from './components/Sidebar.svelte';
   import NowPlaying from './components/NowPlaying.svelte';
@@ -15,7 +15,7 @@
   import { loadConfig } from './lib/config';
   import { demoConfig, demoEntities, demoPlaylists, demoQueue, demoTraces } from './lib/demo';
   import { arrangePlaylists, pickPlaylists, position, type PlaylistLayout } from './lib/media';
-  import { answeringAgent } from './lib/assist';
+  import { answeringAgent, isRequest } from './lib/assist';
   import { members, play, playQueue, queue, search, setRooms, setShuffle, setVolume, spotifyPlaylists, startPreset, transport } from './lib/music';
   import type { MediaItem, MusicConfig, Preset, Room } from './lib/types';
 
@@ -122,6 +122,9 @@
     else if (!runStart) runStart = sat?.last_changed;
   });
   const agent = $derived(answeringAgent(ha.entities, cfg?.assist, runStart));
+  // False while the satellite speaks an announcement (the doorbell, a timer): nobody asked, so the face stays out of it.
+  let asked = $state(false);
+  $effect(() => { const s = assistState; asked = isRequest(untrack(() => asked), s); });
   // Voice timing (arrange mode, Timing): what the screen showed, on HA's clock where HA says when, merged with
   // HA's pipeline run once the request ends. See lib/assistTrace.svelte.ts.
   let requestStarted = 0;
@@ -188,7 +191,7 @@
   $effect(() => {
     if (!face || !faceVideo || !faceAudio) return;
     const s = face.status;
-    const wanted = !!assistState && !!agent && agent.name === cfg?.assist?.face?.agent;
+    const wanted = !!assistState && asked && !!agent && agent.name === cfg?.assist?.face?.agent;
     if (wanted && s === 'off' && runStart) void face.start(faceVideo, faceAudio, Date.parse(runStart));
     else if ((!assistState && (s === 'done' || s === 'failed')) || (assistState === 'listening' && s === 'done')) face.stop();
   });

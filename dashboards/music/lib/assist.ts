@@ -20,3 +20,11 @@ export function answeringAgent(entities: HassEntities, assist: MusicConfig['assi
   const start = Date.parse(since);
   return agents.find(([id]) => Date.parse(entities[id]?.state ?? '') >= start)?.[1];
 }
+
+/**
+ * Whether the satellite is handling a voice request, given whether it was before this state. A request goes through
+ * listening or processing; an announcement goes straight to responding, and has no pipeline reply to fetch.
+ */
+export function isRequest(before: boolean, state: 'listening' | 'processing' | 'responding' | undefined): boolean {
+  return state === 'responding' ? before : !!state;
+}
