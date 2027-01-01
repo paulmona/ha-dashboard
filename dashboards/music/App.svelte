@@ -225,7 +225,7 @@
       const f = new SimliFace(fc, () => ha.hassUrl);
       alarmFace = f;
       const url = message<{ url: string }>({ type: 'media_source/resolve_media',
-        media_content_id: `media-source://tts/${a.tts}?message=${encodeURIComponent(a.message)}` }).then((r) => r.url);
+        media_content_id: `media-source://tts/${a.tts}?${new URLSearchParams({ ...a.ttsOptions, message: a.message })}` }).then((r) => r.url);
       void f.say(alarmVideo, alarmAudio, a.face, url);
     } else if (!alarmPending && alarmFace) {
       alarmFace.stop();

@@ -62,6 +62,8 @@ export interface AlarmFaceConfig {
   message: string;
   /** The TTS entity that voices the message. */
   tts: string;
+  /** Options for it, such as `voice` and `model`. Leave out for the entity's own voice. */
+  ttsOptions?: Record<string, string>;
 }
 
 export interface MusicConfig {
