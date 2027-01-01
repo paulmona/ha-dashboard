@@ -184,7 +184,7 @@
   $effect(() => {
     const fc = cfg?.assist?.face;
     if (fc && faceOn && ha.connected && !face) {
-      face = new SimliFace(fc, () => ha.hassUrl, () => pickedFace?.id);
+      face = new SimliFace(fc, () => ha.hassUrl, () => pickedFace?.id, () => assistState === 'responding');
       face.restoreVoice();
     }
   });
