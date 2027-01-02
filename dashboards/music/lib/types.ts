@@ -59,6 +59,11 @@ export interface AlarmFaceConfig {
   face: string;
   /** The caption under the face. */
   caption: string;
+  /**
+   * A recorded video of the warning, with its sound. Loaded ahead and played at once, where the live face takes several
+   * seconds to connect. The live face still says `message` if the recording can't be loaded or played.
+   */
+  video?: string;
   message: string;
   /** The TTS entity that voices the message. */
   tts: string;

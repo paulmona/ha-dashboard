@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
-  import { connect, entity, ha, message, preview } from '$shared/ha.svelte';
+  import { call, connect, entity, ha, message, preview } from '$shared/ha.svelte';
   import Sidebar from './components/Sidebar.svelte';
   import NowPlaying from './components/NowPlaying.svelte';
   import VolumeBar from './components/VolumeBar.svelte';
@@ -12,6 +12,7 @@
   import TracePanel from './components/TracePanel.svelte';
   import { AssistTrace } from './lib/assistTrace.svelte';
   import { SimliFace } from './lib/simliFace.svelte';
+  import { loadClip } from './lib/clip';
   import { loadConfig } from './lib/config';
   import { demoConfig, demoEntities, demoPlaylists, demoQueue, demoTraces } from './lib/demo';
   import { arrangePlaylists, pickPlaylists, position, type PlaylistLayout } from './lib/media';
@@ -217,11 +218,51 @@
   let alarmVideo = $state<HTMLVideoElement>();
   let alarmAudio = $state<HTMLAudioElement>();
   let alarmFace = $state<SimliFace>();
+  // A recording of the warning, loaded ahead: it starts at once, the live face takes several seconds.
+  let clipVideo = $state<HTMLVideoElement>();
+  let clipUrl = $state<string>();
+  let clipOn = $state(false);
+  let clipFailed = $state(false);
+  // The dashboard can be open a second time behind the one on screen; only the visible one talks.
+  let visible = $state(document.visibilityState === 'visible');
+  onMount(() => {
+    const see = () => (visible = document.visibilityState === 'visible');
+    document.addEventListener('visibilitychange', see);
+    return () => document.removeEventListener('visibilitychange', see);
+  });
+  const faceLog = (text: string, level: 'debug' | 'warning' = 'debug') =>
+    void call('system_log', 'write', { message: `Face: ${text}`, level, logger: 'ha_dashboard.face' }).catch(() => {});
+  $effect(() => {
+    const url = cfg?.alarm?.video;
+    if (!url || isDemo) return;
+    let retry: ReturnType<typeof setTimeout>;
+    const load = () => loadClip(url).then((u) => (clipUrl = u), (e) => { console.error(e); retry = setTimeout(load, 60_000); });
+    void load();
+    return () => clearTimeout(retry);
+  });
+  $effect(() => { if (clipVideo && clipUrl) clipVideo.src = clipUrl; });
+  $effect(() => { if (alarmPending) kiosk?.wake(); });
+  $effect(() => {
+    const v = clipVideo;
+    if (!v || !clipUrl) return;
+    if (alarmPending && visible && !clipOn && !clipFailed && !untrack(() => alarmFace)) {
+      clipOn = true;
+      v.currentTime = 0;
+      v.play().then(() => faceLog(`speaking ${v.duration.toFixed(1)} s (recorded)`), (e) => {
+        // Stopped on purpose: the delay ended before it got going.
+        if (!alarmPending) return;
+        faceLog(`recording won't play (${e?.name ?? e}), using the live face`, 'warning');
+        clipOn = false; clipFailed = true;
+      });
+    } else if (!alarmPending) {
+      if (clipOn) v.pause();
+      clipOn = clipFailed = false;
+    }
+  });
   $effect(() => {
     const a = cfg?.alarm, fc = cfg?.assist?.face;
     if (!a || !fc || !alarmVideo || !alarmAudio) return;
-    if (alarmPending && !alarmFace) {
-      kiosk?.wake();
+    if (alarmPending && visible && !alarmFace && !clipOn && (!clipUrl || clipFailed)) {
       const f = new SimliFace(fc, () => ha.hassUrl);
       alarmFace = f;
       const url = message<{ url: string }>({ type: 'media_source/resolve_media',
@@ -324,7 +365,7 @@
       <FaceStage show={faceShown} caption={faceCaption} color={agent?.color} bind:video={faceVideo} bind:audio={faceAudio} />
     {/if}
     {#if cfg.alarm && cfg.assist?.face}
-      <FaceStage show={!!alarmFace} caption={cfg.alarm.caption} color="#d23c2c" bind:video={alarmVideo} bind:audio={alarmAudio} />
+      <FaceStage show={clipOn || !!alarmFace} caption={cfg.alarm.caption} color="#d23c2c" clip={clipOn} bind:clipVideo bind:video={alarmVideo} bind:audio={alarmAudio} />
     {/if}
     {#if overlayState && !faceShown}<AssistOverlay state={overlayState} name={agent?.name ?? cfg.assist?.name ?? 'Assistant'} known={!!agent} color={agent?.color} {levels} />{/if}
 
