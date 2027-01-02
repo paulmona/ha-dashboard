@@ -5,8 +5,14 @@
 export async function loadClip(url: string): Promise<string> {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
-  const text = res.headers.get('content-type')?.startsWith('text/');
-  const blob = text ? await (await fetch((await res.text()).trim())).blob() : await res.blob();
+  const blob = res.headers.get('content-type')?.startsWith('text/') ? fromDataUrl(await res.text()) : await res.blob();
   if (!blob.type.startsWith('video/')) throw new Error(`${url}: not a video (${blob.type})`);
   return URL.createObjectURL(blob);
+}
+
+/** Decoded by hand: browsers limit how long a data: URL they will fetch. */
+function fromDataUrl(text: string): Blob {
+  const [head, data] = text.trim().split(',', 2);
+  const type = /^data:([^;]+);base64$/.exec(head)?.[1] ?? '';
+  return new Blob([Uint8Array.from(atob(data ?? ''), (c) => c.charCodeAt(0))], { type });
 }

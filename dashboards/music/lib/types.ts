@@ -64,6 +64,11 @@ export interface AlarmFaceConfig {
    * seconds to connect. The live face still says `message` if the recording can't be loaded or played.
    */
   video?: string;
+  /**
+   * Recorded greetings for whoever disarms the panel during the entry delay, by the name the panel gives in
+   * `changed_by` (the Alarmo user). Nobody else is greeted.
+   */
+  welcome?: Record<string, { video: string; caption: string }>;
   message: string;
   /** The TTS entity that voices the message. */
   tts: string;

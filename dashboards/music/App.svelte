@@ -218,11 +218,12 @@
   let alarmVideo = $state<HTMLVideoElement>();
   let alarmAudio = $state<HTMLAudioElement>();
   let alarmFace = $state<SimliFace>();
-  // A recording of the warning, loaded ahead: it starts at once, the live face takes several seconds.
+  // Recordings of the warning and the greetings, loaded ahead: they start at once, the live face takes several seconds.
   let clipVideo = $state<HTMLVideoElement>();
-  let clipUrl = $state<string>();
-  let clipOn = $state(false);
+  let clips = $state<Record<string, string>>({});
+  let clipOn = $state<'warning' | 'welcome'>();
   let clipFailed = $state(false);
+  let welcomeCaption = $state('');
   // The dashboard can be open a second time behind the one on screen; only the visible one talks.
   let visible = $state(document.visibilityState === 'visible');
   onMount(() => {
@@ -233,36 +234,46 @@
   const faceLog = (text: string, level: 'debug' | 'warning' = 'debug') =>
     void call('system_log', 'write', { message: `Face: ${text}`, level, logger: 'ha_dashboard.face' }).catch(() => {});
   $effect(() => {
-    const url = cfg?.alarm?.video;
-    if (!url || isDemo) return;
-    let retry: ReturnType<typeof setTimeout>;
-    const load = () => loadClip(url).then((u) => (clipUrl = u), (e) => { console.error(e); retry = setTimeout(load, 60_000); });
-    void load();
-    return () => clearTimeout(retry);
+    const a = cfg?.alarm;
+    if (!a || !ha.connected || isDemo) return;
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    const load = (url: string) => loadClip(url).then((u) => { clips[url] = u; faceLog(`recording ready: ${url}`); }, (e) => {
+      faceLog(`can't load the recording: ${e instanceof Error ? e.message : e}`, 'warning');
+      timers.push(setTimeout(load, 60_000, url));
+    });
+    for (const url of [a.video, ...Object.values(a.welcome ?? {}).map((w) => w.video)]) if (url && !untrack(() => clips[url])) void load(url);
+    return () => timers.forEach(clearTimeout);
   });
-  $effect(() => { if (clipVideo && clipUrl) clipVideo.src = clipUrl; });
+  const warningClip = $derived(clips[cfg?.alarm?.video ?? '']);
+  // Have the warning waiting in the player whenever nothing is playing.
+  $effect(() => { if (clipVideo && warningClip && !clipOn && clipVideo.src !== warningClip) clipVideo.src = warningClip; });
+  function playClip(v: HTMLVideoElement, kind: 'warning' | 'welcome', src: string, failed: () => void) {
+    clipOn = kind;
+    if (v.src !== src) v.src = src;
+    v.currentTime = 0;
+    v.play().then(() => faceLog(kind === 'warning' ? `speaking ${v.duration.toFixed(1)} s (recorded)` : 'welcoming'), (e) => {
+      // Stopped on purpose, or something else is playing by now.
+      if (clipOn !== kind || v.src !== src) return;
+      faceLog(`recording won't play (${e?.name ?? e})`, 'warning');
+      clipOn = undefined;
+      failed();
+    });
+  }
   $effect(() => { if (alarmPending) kiosk?.wake(); });
   $effect(() => {
     const v = clipVideo;
-    if (!v || !clipUrl) return;
-    if (alarmPending && visible && !clipOn && !clipFailed && !untrack(() => alarmFace)) {
-      clipOn = true;
-      v.currentTime = 0;
-      v.play().then(() => faceLog(`speaking ${v.duration.toFixed(1)} s (recorded)`), (e) => {
-        // Stopped on purpose: the delay ended before it got going.
-        if (!alarmPending) return;
-        faceLog(`recording won't play (${e?.name ?? e}), using the live face`, 'warning');
-        clipOn = false; clipFailed = true;
-      });
-    } else if (!alarmPending) {
-      if (clipOn) v.pause();
-      clipOn = clipFailed = false;
+    if (!v) return;
+    if (!alarmPending) {
+      if (clipOn === 'warning') { v.pause(); clipOn = undefined; }
+      clipFailed = false;
+    } else if (warningClip && visible && clipOn !== 'warning' && !clipFailed && !untrack(() => alarmFace)) {
+      playClip(v, 'warning', warningClip, () => (clipFailed = true));
     }
   });
   $effect(() => {
     const a = cfg?.alarm, fc = cfg?.assist?.face;
     if (!a || !fc || !alarmVideo || !alarmAudio) return;
-    if (alarmPending && visible && !alarmFace && !clipOn && (!clipUrl || clipFailed)) {
+    if (alarmPending && visible && !alarmFace && clipOn !== 'warning' && (!warningClip || clipFailed)) {
       const f = new SimliFace(fc, () => ha.hassUrl);
       alarmFace = f;
       const url = message<{ url: string }>({ type: 'media_source/resolve_media',
@@ -272,6 +283,21 @@
       alarmFace.stop();
       alarmFace = undefined;
     }
+  });
+  // A PIN entered during the delay: greet its owner, if the config has a greeting for them.
+  let alarmWas: string | undefined;
+  $effect(() => {
+    const panel = entity(cfg?.alarm?.entity);
+    const was = alarmWas;
+    alarmWas = panel?.state;
+    if (was !== 'pending' || panel?.state !== 'disarmed') return;
+    untrack(() => {
+      const w = cfg?.alarm?.welcome?.[String(panel.attributes.changed_by)];
+      const src = w && clips[w.video];
+      if (!w || !src || !clipVideo || !visible) return;
+      welcomeCaption = w.caption;
+      playClip(clipVideo, 'welcome', src, () => {});
+    });
   });
   const p = $derived(entity(leader));
   const attrs = $derived((p?.attributes ?? {}) as Record<string, unknown>);
@@ -365,7 +391,8 @@
       <FaceStage show={faceShown} caption={faceCaption} color={agent?.color} bind:video={faceVideo} bind:audio={faceAudio} />
     {/if}
     {#if cfg.alarm && cfg.assist?.face}
-      <FaceStage show={clipOn || !!alarmFace} caption={cfg.alarm.caption} color="#d23c2c" clip={clipOn} bind:clipVideo bind:video={alarmVideo} bind:audio={alarmAudio} />
+      <FaceStage show={!!clipOn || !!alarmFace} caption={clipOn === 'welcome' ? welcomeCaption : cfg.alarm.caption}
+        color={clipOn === 'welcome' ? '#2c9d5c' : '#d23c2c'} clip={!!clipOn} onClipEnd={() => { if (clipOn === 'welcome') clipOn = undefined; }} bind:clipVideo bind:video={alarmVideo} bind:audio={alarmAudio} />
     {/if}
     {#if overlayState && !faceShown}<AssistOverlay state={overlayState} name={agent?.name ?? cfg.assist?.name ?? 'Assistant'} known={!!agent} color={agent?.color} {levels} />{/if}
 

@@ -1,8 +1,8 @@
 <script lang="ts">
   // Always mounted, so Simli keeps its video and audio elements; shown only while the face is up.
   // `clip` is a recorded video to show in place of Simli's, with its own sound.
-  let { show, caption, color, clip, clipVideo = $bindable(), video = $bindable(), audio = $bindable() }: {
-    show: boolean; caption: string; color?: string; clip?: boolean; clipVideo?: HTMLVideoElement; video?: HTMLVideoElement; audio?: HTMLAudioElement;
+  let { show, caption, color, clip, onClipEnd, clipVideo = $bindable(), video = $bindable(), audio = $bindable() }: {
+    show: boolean; caption: string; color?: string; clip?: boolean; onClipEnd?: () => void; clipVideo?: HTMLVideoElement; video?: HTMLVideoElement; audio?: HTMLAudioElement;
   } = $props();
   // Without a poster, Android shows a big play button until the picture arrives.
   const BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
@@ -11,7 +11,7 @@
 <div class="stage" class:show style:--accent={color} aria-hidden={!show} aria-live="polite">
   <div class="frame"><video bind:this={video} class:hide={clip} poster={BLANK} autoplay playsinline muted></video>
     <!-- svelte-ignore a11y_media_has_caption -->
-    <video bind:this={clipVideo} class:hide={!clip} poster={BLANK} preload="auto" playsinline></video></div>
+    <video bind:this={clipVideo} onended={onClipEnd} class:hide={!clip} poster={BLANK} preload="auto" playsinline></video></div>
   <div class="caption">{caption}</div>
   <audio bind:this={audio} autoplay></audio>
 </div>
