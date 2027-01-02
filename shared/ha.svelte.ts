@@ -60,6 +60,41 @@ export async function connect(url?: string): Promise<void> {
   conn.addEventListener('ready', () => { connected = true; });
   conn.addEventListener('disconnected', () => { connected = false; });
   subscribeEntities(conn, (e) => { entities = e; });
+  keepAlive(conn);
+}
+
+const PING_EVERY = 10_000;
+const PONG_WITHIN = 4000;
+
+/**
+ * A tablet's connection can die while its screen is off without the browser being told. The page then looks fine
+ * but gets no more updates, and misses an alarm. So ask HA for a sign of life, and reconnect if none comes.
+ */
+function keepAlive(c: Connection) {
+  let checking = false;
+  async function check() {
+    if (checking || !c.connected) return;
+    checking = true;
+    const began = Date.now();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const alive = await Promise.race([
+      c.ping().then(() => true, () => true), // rejected: the library already knows it's gone and is reconnecting
+      new Promise<boolean>((r) => { timer = setTimeout(() => r(false), PONG_WITHIN); }),
+    ]);
+    clearTimeout(timer);
+    checking = false;
+    if (alive) return;
+    // Suspended while waiting, so the answer may just not have been read yet: ask again.
+    if (Date.now() - began > PONG_WITHIN * 2) return void check();
+    const back = () => {
+      c.removeEventListener('ready', back);
+      call('system_log', 'write', { message: 'Connection was dead without notice, reconnected', level: 'warning', logger: 'ha_dashboard.connection' }).catch(() => {});
+    };
+    c.addEventListener('ready', back);
+    c.reconnect(true);
+  }
+  setInterval(check, PING_EVERY);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') void check(); });
 }
 
 export function service(domain: string, name: string, entityId: string): Promise<unknown> {
