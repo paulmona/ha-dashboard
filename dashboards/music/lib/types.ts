@@ -59,9 +59,21 @@ export interface AlarmFaceConfig {
   face: string;
   /** The caption under the face. */
   caption: string;
+  /**
+   * A recorded video of the warning, with its sound. Loaded ahead and played at once, where the live face takes several
+   * seconds to connect. The live face still says `message` if the recording can't be loaded or played.
+   */
+  video?: string;
+  /**
+   * Recorded greetings for whoever disarms the panel during the entry delay, by the name the panel gives in
+   * `changed_by` (the Alarmo user). Nobody else is greeted.
+   */
+  welcome?: Record<string, { video: string; caption: string }>;
   message: string;
   /** The TTS entity that voices the message. */
   tts: string;
+  /** Options for it, such as `voice` and `model`. Leave out for the entity's own voice. */
+  ttsOptions?: Record<string, string>;
 }
 
 export interface MusicConfig {
